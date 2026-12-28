@@ -13,7 +13,7 @@ export function createX25519KeyPair(): { publicKey: Uint8Array; privateKey: Uint
   return { publicKey, privateKey }
 }
 
-async function deriveKeyHKDF(sharedSecret: Uint8Array, info: string): Promise<Uint8Array> {
+async function deriveKeyHKDF(sharedSecret: Uint8Array, info: Uint8Array): Promise<Uint8Array> {
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
     sharedSecret.buffer.slice(
@@ -29,7 +29,7 @@ async function deriveKeyHKDF(sharedSecret: Uint8Array, info: string): Promise<Ui
       name: 'HKDF',
       hash: 'SHA-256',
       salt: new Uint8Array(0),
-      info: new TextEncoder().encode(info),
+      info: info as Uint8Array<ArrayBuffer>,
     },
     keyMaterial,
     { name: 'AES-GCM', length: 256 },
@@ -46,8 +46,26 @@ export async function deriveSessionKeys(
 ): Promise<EncryptionKeys> {
   const sharedSecret = x25519.getSharedSecret(privateKey, serverPublicKey)
   const [encryptKey, decryptKey] = await Promise.all([
-    deriveKeyHKDF(sharedSecret, 'frontendToBackend'),
-    deriveKeyHKDF(sharedSecret, 'backendToFrontend'),
+    deriveKeyHKDF(sharedSecret, new TextEncoder().encode('frontendToBackend')),
+    deriveKeyHKDF(sharedSecret, new TextEncoder().encode('backendToFrontend')),
+  ])
+  return { encryptKey, decryptKey }
+}
+
+/** The keys of a terminal stream whose request, as encrypted with a session's keys, was sent with
+ * the call that opened it: made from those, the machine's salt and the request (deskconn's
+ * TerminalStreamKey). */
+export async function deriveTerminalStreamKeys(
+  keys: EncryptionKeys,
+  salt: Uint8Array,
+  request: Uint8Array,
+): Promise<EncryptionKeys> {
+  const label = new TextEncoder().encode('deskconn-terminal-stream')
+  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array([...salt, ...request]))
+  const info = new Uint8Array([...label, ...new Uint8Array(hash)])
+  const [encryptKey, decryptKey] = await Promise.all([
+    deriveKeyHKDF(keys.encryptKey, info),
+    deriveKeyHKDF(keys.decryptKey, info),
   ])
   return { encryptKey, decryptKey }
 }

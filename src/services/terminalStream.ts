@@ -2,10 +2,12 @@
 // see deskconn's common/terminal.go): a session runs on the machine in a worker of its
 // own and outlives the stream attached to it, so a refresh or a dropped connection
 // attaches to it again instead of starting a new shell. Same envelopes as shellStream.ts:
-// [kind_byte] + encryptPayload(...), kind 0 control JSON, kind 1 terminal data.
+// [kind_byte] + encryptPayload(...), kind 0 control JSON, kind 1 terminal data. The request goes
+// with the call instead, without the kind, if the machine reads it there.
 import type { WampSession } from './wamp'
 import { encryptedEnvelope, openRPCFeatureStream, closeFeatureStream, writeFrame, type FrameReader } from './fileStream'
-import { decryptPayload } from '@/utils/encryption'
+import { useSessionEncryptionStore } from '@/stores/sessionEncryption'
+import { decryptPayload, encryptPayload } from '@/utils/encryption'
 
 const msgControl = 0
 const msgData = 1
@@ -107,6 +109,20 @@ function readControl(reader: FrameReader, key: Uint8Array): Promise<ControlMsg> 
   return Promise.race([read, timeout]).finally(() => clearTimeout(timer))
 }
 
+// The sessions whose machine has read a request sent with the call.
+const readsRequests = new WeakSet<WampSession['native']>()
+
+// Opens a stream with req sent along, if the machine reads it there (see openRPCFeatureStream).
+async function openWith(from: WampSession, realm: string, req: TerminalRequest, signal?: AbortSignal) {
+  const { session, keys, discard } = await useSessionEncryptionStore().secure(from)
+  const request = encryptPayload(new TextEncoder().encode(JSON.stringify(req)), keys.encryptKey)
+  const stream = await openRPCFeatureStream(session, realm, 'terminal', signal, { request, keys })
+  if (stream.requestRead) readsRequests.add(session.native)
+  // It read them before, so it has lost the keys: the next request gets new ones.
+  else if (readsRequests.has(session.native)) discard()
+  return stream
+}
+
 // Opens a stream, makes req and reads the reply; a refusal throws TerminalRefusedError.
 // signal gives up on it, even while the stream is still being opened: on a session that's
 // dead without having noticed, that never ends on its own.
@@ -117,13 +133,13 @@ async function request(session: WampSession, realm: string, req: TerminalRequest
   })
   cancelled.catch(() => {})
   // A stream opened late is closed by openRPCFeatureStream, as signal is aborted by then.
-  const stream = await Promise.race([openRPCFeatureStream(session, realm, 'terminal', signal), cancelled])
+  const stream = await Promise.race([openWith(session, realm, req, signal), cancelled])
   const control = (msg: object) =>
     encryptedEnvelope(msgControl, new TextEncoder().encode(JSON.stringify(msg)), stream.keys.encryptKey)
   const onAbort = () => closeFeatureStream(stream.raw)
   signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    await writeFrame(stream.writer, control(req))
+    if (!stream.requestRead) await writeFrame(stream.writer, control(req))
     const reply = await readControl(stream.reader, stream.keys.decryptKey)
     if (reply.code || reply.error) throw new TerminalRefusedError(reply.code ?? '', reply.error ?? '')
     return { ...stream, reply, control }

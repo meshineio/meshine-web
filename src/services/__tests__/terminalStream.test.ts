@@ -37,6 +37,14 @@ const toClient = new Uint8Array(32).fill(2)
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
+vi.mock('@/stores/sessionEncryption', () => ({
+  useSessionEncryptionStore: () => ({
+    secure: async (session: unknown) => ({
+      session, keys: { encryptKey: toServer, decryptKey: toClient }, discard: () => {},
+    }),
+  }),
+}))
+
 vi.mock('../fileStream', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../fileStream')>()
   return {
@@ -117,7 +125,7 @@ async function serve(reader: FrameReader, send: (kind: number, msg: object | str
   close()
 }
 
-const session = {} as WampSession
+const session = { native: {} } as WampSession
 
 async function open(req: Parameters<typeof openTerminal>[2]) {
   const conn = await openTerminal(session, 'realm', req)
