@@ -1,6 +1,8 @@
 // Encrypted file transfers over RPC-associated byte streams. WAMP authorizes
 // each operation; XConn selects the direct or routed stream carrier.
 import type { WampSession } from './wamp'
+import { ApplicationError } from './xconn'
+import { TRANSFER_FAILED_MESSAGE } from '@/utils/desktopError'
 import { baseName } from '@/utils/filePath'
 import {
   createX25519KeyPair,
@@ -52,8 +54,31 @@ export interface UploadProgress {
   speed: number
 }
 
+// What the machine itself refused, as opposed to a lost connection.
+class RemoteError extends Error {}
+
 function responseError(resp: FSResponse): Error {
-  return new Error(resp.error || 'remote operation failed')
+  return new RemoteError(resp.error || 'remote operation failed')
+}
+
+// Does work again if the direct path it ran on was lost, as under a large transfer: the next session
+// is then a new one, or the Hub's (see managedSession.ts). So work must be safe to repeat. Not if
+// the Hub's own was lost: none is left, and opening streams on a dead one can crash the browser's tab.
+export async function retryLost<T>(
+  session: WampSession,
+  work: (on: WampSession) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    const on = session.pin()
+    try {
+      return await work(on)
+    } catch (err) {
+      if (signal?.aborted || err instanceof RemoteError || err instanceof ApplicationError) throw err
+      if (tries === 5 || on.native === session.native) throw new Error(TRANSFER_FAILED_MESSAGE, { cause: err })
+      await new Promise((resolve) => setTimeout(resolve, tries * 1000))
+    }
+  }
 }
 
 function linkAbort(signal?: AbortSignal): AbortController {
@@ -135,7 +160,7 @@ async function runChunkWorkers(
 }
 
 interface ChunkWriteWorker {
-  writeChunk(offset: number, length: number, onSent: (n: number) => void): Promise<void>
+  writeChunk(offset: number, data: Blob, onSent: (n: number) => void): Promise<void>
   close(): void
 }
 
@@ -276,25 +301,54 @@ export async function requestRange(
   )
 }
 
+// Makes these folders in destDir, parents first or not. Ones already there are left as they are.
+export async function createFolders(
+  session: WampSession,
+  realm: string,
+  destDir: string,
+  folders: { path: string; mode: number }[],
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!canStreamRanges(session)) throw new NoDirectConnectionError()
+  // In batches: the machine refuses a request over 1 MiB.
+  for (let i = 0; i < folders.length; i += 200) {
+    await retryLost(session, (on) => streamRequest(on, realm, {
+      op: 'init',
+      path: destDir,
+      entries: folders.slice(i, i + 200).map(({ path, mode }) => ({ rel_path: path, size: 0, mode, is_dir: true })),
+      source_is_dir: false,
+      target_is_dir_hint: true,
+    }, signal), signal)
+  }
+}
+
+/** A file to upload that isn't in the browser: each part is only read as it's to be sent. */
+export interface UploadSource {
+  size: number
+  read(offset: number, length: number, signal: AbortSignal): Promise<Blob>
+}
+
 export async function uploadFile(
   session: WampSession,
   realm: string,
   destDir: string,
   fileName: string,
-  file: Blob,
+  file: Blob | UploadSource,
   onProgress?: (progress: UploadProgress) => void,
   signal?: AbortSignal,
+  // Its permissions; 0 for the machine's default.
+  mode = 0,
 ): Promise<void> {
   if (!canStreamRanges(session)) throw new NoDirectConnectionError()
 
   const initReq: FSRequest = {
     op: 'init',
     path: destDir,
-    entries: [{ rel_path: fileName, size: file.size, mode: 0, is_dir: false }],
+    entries: [{ rel_path: fileName, size: file.size, mode, is_dir: false }],
     source_is_dir: false,
     target_is_dir_hint: true,
   }
-  await streamRequest(session, realm, initReq, signal)
+  await retryLost(session, (on) => streamRequest(on, realm, initReq, signal), signal)
 
   if (file.size === 0) return
 
@@ -309,16 +363,29 @@ export async function uploadFile(
   }
 
   await runChunkWorkers(chunks, effectiveWorkers(chunks.length), abort, async (nextJob) => {
-    const worker = await openWriteWorker(session, realm, destDir, fileName, false, true, file, abort.signal)
-    try {
-      let job: Chunk | undefined
-      while ((job = nextJob())) {
-        await worker.writeChunk(job.offset, job.length, reportProgress)
+    // A stream for each chunk: the machine gives all but a stream's first 30 seconds to arrive, which
+    // a slow connection can't keep to.
+    async function write(on: WampSession, offset: number, data: Blob) {
+      let sent = 0
+      const worker = await openWriteWorker(on, realm, destDir, fileName, false, true, abort.signal)
+      try {
+        await worker.writeChunk(offset, data, (n) => { sent += n; reportProgress(n) })
+      } catch (err) {
+        reportProgress(-sent)
+        throw err
+      } finally {
+        worker.close()
       }
-    } finally {
-      worker.close()
+    }
+    let job: Chunk | undefined
+    while ((job = nextJob())) {
+      const { offset, length } = job
+      const data = file instanceof Blob ? file.slice(offset, offset + length) : await file.read(offset, length, abort.signal)
+      await retryLost(session, (on) => write(on, offset, data), abort.signal)
     }
   })
+  // Cancelled between chunks, the workers just stop: that's no upload either.
+  if (signal?.aborted) throw new Error('cancelled')
 }
 
 // ============================= Direct (WebRTC) =============================
@@ -397,7 +464,7 @@ async function streamKeyExchange(writer: ByteWriter, reader: FrameReader): Promi
 
   const frame = await withTimeout(reader.readFrame(), HANDSHAKE_TIMEOUT_MS, 'timed out waiting for key exchange')
   const parsed = JSON.parse(new TextDecoder().decode(frame)) as { public_key?: string; error?: string }
-  if (parsed.error) throw new Error(parsed.error)
+  if (parsed.error) throw new RemoteError(parsed.error)
   if (!parsed.public_key) throw new Error('invalid key exchange response')
   const serverPublicKey = base64ToBytes(parsed.public_key)
   if (serverPublicKey.length !== 32) throw new Error('invalid peer public key length')
@@ -585,13 +652,13 @@ async function openWriteWorker(
   relPath: string,
   sourceIsDir: boolean,
   targetIsDirHint: boolean,
-  file: Blob,
   signal: AbortSignal,
 ): Promise<ChunkWriteWorker> {
   const { writer, reader, raw, keys } = await openRPCFeatureStream(session, realm, 'write', signal)
   signal.addEventListener('abort', () => closeFeatureStream(raw), { once: true })
 
-  async function writeChunk(chunkOffset: number, chunkLength: number, onSent: (n: number) => void): Promise<void> {
+  async function writeChunk(chunkOffset: number, data: Blob, onSent: (n: number) => void): Promise<void> {
+    const chunkLength = data.size
     const req: FSRequest = {
       op: 'write', path, rel_path: relPath, offset: chunkOffset, length: chunkLength,
       source_is_dir: sourceIsDir, target_is_dir_hint: targetIsDirHint,
@@ -603,9 +670,7 @@ async function openWriteWorker(
     let sent = 0
     while (sent < chunkLength) {
       if (signal.aborted) throw new Error('cancelled')
-      const start = chunkOffset + sent
-      const end = Math.min(start + STREAM_MESSAGE_SIZE, chunkOffset + chunkLength)
-      const bytes = new Uint8Array(await file.slice(start, end).arrayBuffer())
+      const bytes = new Uint8Array(await data.slice(sent, sent + STREAM_MESSAGE_SIZE).arrayBuffer())
       await writeFrame(writer, encryptPayload(bytes, keys.encryptKey))
       sent += bytes.length
       onSent(bytes.length)

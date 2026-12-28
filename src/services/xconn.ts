@@ -13,6 +13,7 @@ import {
 } from '@xconnio/xconn'
 export {
   ApplicationError,
+  ProtocolError,
   MsgPackSerializer,
   CryptoSignAuthenticator,
   WAMPCRAAuthenticator,

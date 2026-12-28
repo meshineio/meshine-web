@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import type { Command } from '@/stores/commandPalette'
-import { ApplicationError, type Session } from '@/services/xconn'
+import { ApplicationError, ProtocolError, type Session } from '@/services/xconn'
 
 import { useSessionCacheStore } from '@/stores/sessionCache'
 import { useSessionEncryptionStore } from '@/stores/sessionEncryption'
@@ -18,13 +18,17 @@ import { useAuthStore } from '@/stores/auth'
 import { useMachinesStore } from '@/stores/machines'
 import { createShare } from '@/services/shares'
 import { encryptPayload, decryptPayload } from '@/utils/encryption'
-import { uploadFileToPath } from '@/utils/fileUpload'
+import { droppedItems } from '@/utils/fileUpload'
+import { uploadFile, type UploadSource } from '@/services/fileStream'
+import { REMOTE_FILE_TYPE, dragged, movedOut, parseRemoteFile, permissions, remoteFile, type RemoteFile } from '@/utils/remoteFileDrag'
+import { readLocalFolder, readRemoteFolder, writeFolder, type FolderTree } from '@/utils/folderCopy'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { notifyFileChanged } from '@/utils/fileChanges'
 import DownloadToast from '@/components/DownloadToast.vue'
 import { downloadFile, ensureDownloadServiceWorker, type DownloadProgressState } from '@/utils/fileDownload'
 import { formatSize, getFilePreviewType, isFirefoxBrowser } from '@/utils/fileTypes'
 import { iconClassForEntry, iconStyleForEntry } from '@/utils/entryIcons'
-import { formatDesktopError, isDesktopOfflineError, isNoSuchProcedureException } from '@/utils/desktopError'
+import { TRANSFER_FAILED_MESSAGE, formatDesktopError, isDesktopOfflineError, isFileNotFoundError, isNoSuchProcedureException } from '@/utils/desktopError'
 import {
   baseName,
   detectPathSeparator,
@@ -648,7 +652,7 @@ function selectEntry(entry: FileEntry) {
 // a plain file path. The backend uses Lstat for the download-header size; on a
 // symlink Lstat returns the target-path length, not the file size, causing a
 // stream-length mismatch. A resolved path avoids that entirely.
-function resolveSymlinkTarget(entry: FileEntry): string | null {
+function resolveSymlinkTarget(entry: Pick<FileEntry, 'path' | 'link_target'>): string | null {
   const target = entry.link_target
   if (!target) return null
   if (isAbsolutePath(target)) return target
@@ -764,43 +768,241 @@ function triggerUpload() {
   uploadInputRef.value?.click()
 }
 
-async function onUploadFilesSelected(event: Event) {
+const canUpload = computed(
+  () => activePlace.value === 'files' && !isConnecting.value && !!currentBrowse.value?.is_dir && !isLoading.value,
+)
+
+function onUploadFilesSelected(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
   input.value = ''
-  if (!files.length || !currentBrowse.value) return
+  queueTransfers(files)
+}
+
+// The folder a drag would drop into: the open one, or the one of the list it's over.
+const dropDir = ref<string | null>(null)
+
+// Browsers also offer an image dragged from the page as a file: dropping a thumbnail back on
+// the list would overwrite the original with it.
+let pageDrag = false
+const onPageDragStart = () => { pageDrag = true }
+const onPageDragEnd = () => { pageDrag = false }
+onMounted(() => {
+  document.addEventListener('dragstart', onPageDragStart, true)
+  document.addEventListener('dragend', onPageDragEnd, true)
+})
+onUnmounted(() => {
+  document.removeEventListener('dragstart', onPageDragStart, true)
+  document.removeEventListener('dragend', onPageDragEnd, true)
+})
+
+// An item of the list can be dropped on another folder, which moves it, or on another machine,
+// which copies it: in another of the site's tabs, or another browser window.
+function onEntryDragStart(entry: FileEntry, e: DragEvent) {
+  if (!e.dataTransfer) return
+  dragged.value = { realm: props.realm, path: entry.path }
+  e.dataTransfer.setData(REMOTE_FILE_TYPE, JSON.stringify(dragged.value))
+  e.dataTransfer.effectAllowed = 'copyMove'
+}
+
+// Within this page only: a drag from another window doesn't say where it's from until it's
+// dropped, so that always copies, as its cursor said it would.
+const isMove = () => dragged.value?.realm === props.realm
+
+function dropDirAt(e: DragEvent): string | null {
+  if (!canUpload.value) return null
+  const row = (e.target as Element).closest<HTMLElement>('[data-drop-dir]')
+  const dir = row?.dataset.dropDir ?? currentBrowse.value!.path
+  if (!isMove()) return dir
+  // Not to where it already is, nor a folder into itself.
+  const { path } = dragged.value!
+  const allowed = supportedFileProcedures.value.rename && dirName(path) !== dir && !isPathWithinHome(dir, path)
+  return allowed ? dir : null
+}
+
+function onFileDragOver(e: DragEvent) {
+  const types = e.dataTransfer?.types ?? []
+  const remote = types.includes(REMOTE_FILE_TYPE)
+  if (!e.dataTransfer || (!remote && !types.includes('Files'))) return
+  // Always prevented, or the browser would leave the app to open the file.
+  e.preventDefault()
+  dropDir.value = remote || !pageDrag ? dropDirAt(e) : null
+  e.dataTransfer.dropEffect = !dropDir.value ? 'none' : remote && isMove() ? 'move' : 'copy'
+}
+
+function onFileDragLeave(e: DragEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) dropDir.value = null
+}
+
+function onFileDrop(e: DragEvent) {
+  dropDir.value = null
+  if (!e.dataTransfer) return
+  const remote = parseRemoteFile(e.dataTransfer.getData(REMOTE_FILE_TYPE))
+  if (!remote && !e.dataTransfer.types.includes('Files')) return
+  e.preventDefault()
+  const dir = dropDirAt(e)
+  if (!dir) return
+  if (remote) {
+    // From another window, onto the folder it's already in.
+    if (remote.realm === props.realm && dirName(remote.path) === dir) return
+    operationError.value = ''
+    queueTransfers([remote], dir, isMove())
+    return
+  }
+  if (pageDrag) return
+  operationError.value = ''
+  queueTransfers(droppedItems(e.dataTransfer), dir)
+}
+
+type TransferSource = File | FileSystemDirectoryEntry | RemoteFile
+
+type UploadTarget = { session: Session; realm: string; dir: string; browse: typeof browseFiles }
+
+// One at a time, as there is one progress toast. The destination is fixed here, so browsing
+// elsewhere meanwhile doesn't redirect the files still waiting.
+let uploadQueue = Promise.resolve()
+function queueTransfers(files: TransferSource[], dir = currentBrowse.value?.path, move = false) {
+  if (!session.value || !fileBrowser || !dir) return
+  const target = { session: session.value, realm: props.realm, dir, browse: fileBrowser.browseFiles }
   for (const file of files) {
-    await uploadFileToRemote(file)
+    uploadQueue = uploadQueue.then(() =>
+      'realm' in file && file.realm === target.realm ? putEntry(target, file, move) : uploadFileToRemote(target, file))
   }
 }
 
-async function uploadFileToRemote(file: File) {
-  if (!session.value || !currentBrowse.value) return
+const replacePrompt = ref<{ name: string; answer: (replace: boolean) => void } | null>(null)
 
-  const destPath = currentBrowse.value.path
-  const controller = new AbortController()
-
-  uploadProgress.value = {
-    name: file.name,
-    sent: 0,
-    total: file.size,
-    speed: 0,
-    cancel: () => controller.abort(),
-  }
-
+// Asked of the machine: the list may be out of date, and only has the pages loaded so far. The mode
+// of the file it replaces, empty if there's none; null if that isn't to be replaced.
+async function mayWrite(target: UploadTarget, name: string, isFolder = false): Promise<string | null> {
+  let existing: FileBrowseResult
   try {
-    await uploadFileToPath(session.value, props.realm, destPath, file.name, file, (p) => {
-      if (!uploadProgress.value) return
-      uploadProgress.value.sent = p.sent
-      uploadProgress.value.total = p.total
-      uploadProgress.value.speed = p.speed
-    }, controller.signal)
+    existing = await target.browse(joinPath(target.dir, name))
+  } catch (err) {
+    if (isFileNotFoundError(err)) return ''
+    throw err
+  }
+  if (existing.is_dir) throw new Error('There’s already a folder with this name.')
+  if (isFolder) throw new Error('There’s already a file with this name.')
+  return new Promise((resolve) => {
+    replacePrompt.value = {
+      name,
+      answer: (replace) => {
+        replacePrompt.value = null
+        resolve(replace ? existing.mode : null)
+      },
+    }
+  })
+}
+
+// Within the machine, which does it by itself.
+async function putEntry(target: UploadTarget, source: RemoteFile, move: boolean) {
+  const name = baseName(source.path)
+  const newPath = joinPath(target.dir, name)
+  try {
+    if ((await mayWrite(target, name)) === null) return
+    if (move) {
+      await encryptedRequest(target.session, procedureFileRename, JSON.stringify({ old_path: source.path, new_path: newPath }))
+      if (clipboard.value?.path === source.path) clipboard.value = null
+      movedOut.value = source
+    } else {
+      await encryptedRequest(target.session, procedureFileCopy, JSON.stringify({ src: source.path, dst: newPath }))
+    }
+    notifyFileChanged(target.realm, source.path, newPath)
     await refreshCurrentPath()
   } catch (err) {
-    // On abort, uploadFileToPath already tells the backend to discard its
-    // per-session upload state before rethrowing — nothing left to surface.
-    if (!controller.signal.aborted) {
-      operationError.value = err instanceof Error ? err.message : 'Upload failed'
+    operationError.value = `${name}: ${formatError(err)}`
+  }
+}
+
+// Moved from here in another tab.
+watch(movedOut, (source) => {
+  const path = currentBrowse.value?.path
+  if (source?.realm === props.realm && path === dirName(source.path) &&
+    currentBrowse.value?.entries?.some((e) => e.path === source.path)) void refreshCurrentPath()
+})
+
+// What's at path, or where a link there leads.
+async function followLinks(from: Session, path: string): Promise<FileBrowseResult> {
+  const { browseFiles } = createFileBrowser(from)
+  for (let links = 0; links < 10; links++) {
+    const found = await browseFiles(path, undefined, 1)
+    const next = resolveSymlinkTarget(found)
+    if (!next) return found
+    path = next
+  }
+  throw new Error('It leads through too many links.')
+}
+
+async function uploadFileToRemote(target: UploadTarget, source: TransferSource) {
+  const name = 'realm' in source ? baseName(source.path) : source.name
+  // It goes by a name of its own until it's whole: the machine makes a file at its full size first,
+  // so one cut short would look complete, and have replaced what was there.
+  const temporary = `.deskconn-${Date.now()}-${Math.random().toString(36).slice(2)}.part`
+  const controller = new AbortController()
+  const { signal } = controller
+  const showProgress = (label: string, total: number) => {
+    uploadProgress.value = { name: label, sent: 0, total, speed: 0, cancel: () => controller.abort() }
+  }
+  const onProgress = (p: { sent: number; total: number; speed: number }) => {
+    if (uploadProgress.value) Object.assign(uploadProgress.value, p)
+  }
+
+  let uploading = false
+  try {
+    let from: Session | null = null
+    let found: FileBrowseResult | undefined
+    if ('realm' in source) {
+      from = await sessionCacheStore.acquire(source.realm)
+      if (!from) throw new Error('Couldn’t connect to the machine it’s on.')
+      found = await followLinks(from, source.path)
+    }
+    const isFolder = found ? found.is_dir : !(source instanceof File)
+    const replaced = await mayWrite(target, name, isFolder)
+    if (replaced === null) return
+
+    let file: Blob | UploadSource | undefined
+    let tree: FolderTree | undefined
+    if (source instanceof File) {
+      file = source
+    } else {
+      if (isFolder) showProgress(`Reading ${name}`, 0)
+      if (!('realm' in source)) tree = await readLocalFolder(source, signal)
+      else {
+        const remote = { realm: source.realm, path: found!.path }
+        if (isFolder) tree = await readRemoteFolder(from!, remote, signal)
+        else file = await remoteFile(from!, remote)
+      }
+    }
+
+    showProgress(name, file?.size ?? 0)
+    uploading = true
+    if (tree) {
+      const { files } = tree
+      await writeFolder(target.session, target.realm, target.dir, temporary, tree, ({ filesDone, ...p }) => {
+        onProgress(p)
+        if (uploadProgress.value) uploadProgress.value.name = `${name} (${filesDone} of ${files.length} files)`
+      }, signal)
+    } else {
+      await uploadFile(target.session, target.realm, target.dir, temporary, file!, onProgress, signal,
+        permissions(found?.mode || replaced))
+    }
+    // Again, as something may have taken the name meanwhile.
+    if (!replaced && (await mayWrite(target, name, isFolder)) === null) controller.abort()
+    signal.throwIfAborted()
+    const path = joinPath(target.dir, name)
+    await encryptedRequest(target.session, procedureFileRename, JSON.stringify({ old_path: joinPath(target.dir, temporary), new_path: path }))
+    uploading = false
+    notifyFileChanged(target.realm, path)
+    await refreshCurrentPath()
+    if (tree?.skipped) operationError.value = `${name} was copied, except for links and special files (${tree.skipped}).`
+  } catch (err) {
+    // A ProtocolError is a lost connection: its own words ("Data channel closed") help nobody.
+    if (!signal.aborted) {
+      operationError.value = `${name}: ${err instanceof ProtocolError ? TRANSFER_FAILED_MESSAGE : formatDesktopError(err, TRANSFER_FAILED_MESSAGE)}`
+    }
+    if (uploading) {
+      await encryptedRequest(target.session, procedureFileDelete, JSON.stringify({ path: joinPath(target.dir, temporary) })).catch(() => {})
     }
   } finally {
     uploadProgress.value = null
@@ -1318,7 +1520,19 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="embedded-explorer">
+  <div
+    class="embedded-explorer"
+    @dragenter="onFileDragOver"
+    @dragover="onFileDragOver"
+    @dragleave="onFileDragLeave"
+    @drop="onFileDrop"
+  >
+    <div v-if="dropDir" class="drop-overlay" :class="{ 'drop-overlay--here': dropDir === currentBrowse?.path }">
+      <span class="drop-label">
+        <i class="bi" :class="dragged?.realm === realm ? 'bi-folder-symlink' : 'bi-cloud-upload'"></i>
+        {{ dragged?.realm === realm ? 'Move' : 'Copy' }} to {{ dropDir === currentBrowse?.home_path ? 'Home' : baseName(dropDir) }}
+      </span>
+    </div>
     <!-- Home alone isn't worth a sidebar. -->
     <nav v-if="places.length" class="places-sidebar">
       <button
@@ -1386,7 +1600,7 @@ onUnmounted(() => {
           <button
             class="tool-btn"
             @click="triggerUpload"
-            :disabled="activePlace !== 'files' || isConnecting || !currentBrowse?.is_dir || isLoading"
+            :disabled="!canUpload"
             title="Upload files"
           >
             <i class="bi bi-cloud-upload"></i>
@@ -1445,11 +1659,16 @@ onUnmounted(() => {
                 class="breadcrumb-strip"
                 v-if="breadcrumbSegments.length > 0"
                 @wheel="onBreadcrumbWheel"
+                @dragenter.stop="onFileDragOver"
+                @dragover.stop="onFileDragOver"
+                @dragleave.stop="onFileDragLeave"
+                @drop.stop="onFileDrop"
               >
                 <template v-for="(segment, index) in breadcrumbSegments" :key="segment.path">
                   <button
                     class="breadcrumb-chip"
-                    :class="{ 'breadcrumb-chip-current': index === breadcrumbSegments.length - 1 }"
+                    :class="{ 'breadcrumb-chip-current': index === breadcrumbSegments.length - 1, 'drop-target': dropDir === segment.path }"
+                    :data-drop-dir="segment.path"
                     @click.stop="loadPath(segment.path)"
                   >
                     <i v-if="index === 0" class="bi bi-house me-1"></i>{{ segment.label }}
@@ -1531,12 +1750,15 @@ onUnmounted(() => {
                 class="entry-row"
                 :class="{ active: selectedEntry?.path === entry.path }"
                 @click="openSearchResult(entry)"
+                draggable="true"
+                @dragstart="onEntryDragStart(entry, $event)"
+                @dragend="dragged = null"
                 @mouseenter="hoveredEntry = entry"
                 @mouseleave="hoveredEntry = null"
               >
                 <div class="entry-main">
                   <span class="entry-icon" :class="{ 'entry-icon--thumb': thumbnailUrls[entry.path] }" :style="thumbnailUrls[entry.path] ? undefined : iconStyleForEntry(entry)">
-                    <img v-if="thumbnailUrls[entry.path]" :src="thumbnailUrls[entry.path]" class="entry-thumb" :alt="entry.name" />
+                    <img v-if="thumbnailUrls[entry.path]" :src="thumbnailUrls[entry.path]" class="entry-thumb" :alt="entry.name" draggable="false" />
                     <i v-else class="bi" :class="iconClassForEntry(entry)"></i>
                   </span>
                   <div class="entry-text">
@@ -1587,16 +1809,20 @@ onUnmounted(() => {
               v-for="entry in visibleEntries"
               :key="entry.path"
               class="entry-row"
-              :class="{ active: selectedEntry?.path === entry.path }"
+              :class="{ active: selectedEntry?.path === entry.path, 'drop-target': dropDir === entry.path }"
+              :data-drop-dir="entry.is_dir || entry.is_symlink ? entry.path : undefined"
               @click="settingsStore.singleClickOpen ? handleEntryPrimaryAction(entry) : (isGridView ? selectEntry(entry) : openEntry(entry))"
               @dblclick="handleEntryPrimaryAction(entry)"
               @contextmenu.prevent.stop="openContextMenuAtCursor(entry, $event)"
+              draggable="true"
+              @dragstart="onEntryDragStart(entry, $event)"
+              @dragend="dragged = null"
               @mouseenter="hoveredEntry = entry"
               @mouseleave="hoveredEntry = null"
             >
               <div class="entry-main">
                 <span class="entry-icon" :class="{ 'entry-icon--thumb': thumbnailUrls[entry.path] }" :style="thumbnailUrls[entry.path] ? undefined : iconStyleForEntry(entry)">
-                  <img v-if="thumbnailUrls[entry.path]" :src="thumbnailUrls[entry.path]" class="entry-thumb" :alt="entry.name" />
+                  <img v-if="thumbnailUrls[entry.path]" :src="thumbnailUrls[entry.path]" class="entry-thumb" :alt="entry.name" draggable="false" />
                   <i v-else class="bi" :class="iconClassForEntry(entry)"></i>
                 </span>
                 <div class="entry-text">
@@ -1914,6 +2140,15 @@ onUnmounted(() => {
     </div>
   </div>
 
+  <ConfirmDialog
+    :open="!!replacePrompt"
+    :title="`Replace &quot;${replacePrompt?.name}&quot;?`"
+    message="The folder already has a file with this name. Its contents will be lost."
+    confirm-label="Replace"
+    @confirm="replacePrompt?.answer(true)"
+    @cancel="replacePrompt?.answer(false)"
+  />
+
   <DownloadToast :progress="downloadProgress" />
   <DownloadToast :progress="uploadProgress" />
 </template>
@@ -1927,6 +2162,36 @@ onUnmounted(() => {
   height: 100%;
   overflow: hidden;
   position: relative;
+}
+
+/* See-through, to aim at the folders under it. */
+.drop-overlay {
+  position: absolute;
+  inset: 0.5rem;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 1.5rem;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.drop-overlay--here {
+  border: 2px dashed var(--theme-accent);
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.drop-label {
+  max-width: 90%;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--theme-accent);
+  color: #fff;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .places-sidebar {
@@ -2374,6 +2639,12 @@ onUnmounted(() => {
 
 .entry-row:focus {
   outline: none;
+}
+
+.entry-row.drop-target,
+.breadcrumb-chip.drop-target {
+  outline: 2px solid var(--theme-accent);
+  background: var(--theme-accent-soft);
 }
 
 .entry-main,
