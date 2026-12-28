@@ -7,6 +7,7 @@ import { baseName } from '@/utils/filePath'
 import {
   createX25519KeyPair,
   deriveSessionKeys,
+  deriveTerminalStreamKeys,
   encryptPayload,
   decryptPayload,
   bytesToBase64,
@@ -476,21 +477,28 @@ export interface RPCFeatureStream {
   reader: FrameReader
   raw: ReadableWritablePair<Uint8Array, Uint8Array>
   keys: EncryptionKeys
+  /** The machine read the request sent with the call, and answers it on the stream. */
+  requestRead: boolean
 }
 
+// early is a terminal request to send with the call, encrypted with the session's keys, which
+// saves the round trips of a key exchange and a request on the stream. A machine that doesn't
+// read it there, such as one with an older deskconnd, returns no salt and expects those.
+//
 // Abort covers setup; workers retain their own listener for the operation lifetime.
 export async function openRPCFeatureStream(
   session: WampSession,
   realm: string,
   op: string,
   signal?: AbortSignal,
+  early?: { request: Uint8Array; keys: EncryptionKeys },
 ): Promise<RPCFeatureStream> {
   if (session.realm() !== realm) throw new Error('Stream realm does not match the WAMP session')
   if (signal?.aborted) throw new Error('cancelled')
   const procedure = op === 'shell' ? 'com.deskconn.shell.stream'
     : op === 'terminal' ? 'com.deskconn.terminal.stream'
     : `com.deskconn.file.stream.${op}`
-  const raw = await session.openRPCStream(procedure, op === 'init' || op === 'write')
+  const raw = await session.openRPCStream(procedure, op === 'init' || op === 'write', early?.request)
   if (signal?.aborted) {
     closeFeatureStream(raw)
     throw new Error('cancelled')
@@ -502,8 +510,11 @@ export async function openRPCFeatureStream(
     const rawReader = raw.readable.getReader()
     streamLocks.set(raw, { writer, reader: rawReader })
     const reader = new FrameReader(rawReader)
-    const keys = await streamKeyExchange(writer, reader)
-    return { writer, reader, raw, keys }
+    const salt = early && raw.value instanceof Uint8Array ? raw.value : undefined
+    const keys = early && salt
+      ? await deriveTerminalStreamKeys(early.keys, salt, early.request)
+      : await streamKeyExchange(writer, reader)
+    return { writer, reader, raw, keys, requestRead: !!salt }
   } catch (error) {
     closeFeatureStream(raw)
     throw error

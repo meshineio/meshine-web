@@ -1,7 +1,9 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { AnonymousAuthenticator, MsgPackSerializer, WebRTCConnection } from '@xconnio/xconn'
 import { OwnedSession, connectTransport } from '../src/services/xconn'
 import { requestRange, uploadFile } from '../src/services/fileStream'
 import { openShell } from '../src/services/shellStream'
+import { listTerminals, openTerminal, terminateTerminal } from '../src/services/terminalStream'
 import type { WampSession } from '../src/services/wamp'
 
 function check(value: unknown, message: string): asserts value {
@@ -104,10 +106,32 @@ async function features(session: WampSession, fixture: Record<string, string>, l
       }
     }),
   )
+
+  const terminal = await openTerminal(session, fixture.realm!, { op: 'create', cols: 80, rows: 24 })
+  let shown = ''
+  const echoed = new Promise<void>((resolve, reject) => {
+    setTimeout(() => reject(new Error(`${label}: terminal output lost: ${shown}`)), 10_000)
+    terminal.start(
+      (chunk) => {
+        shown += new TextDecoder().decode(chunk)
+        if (shown.includes('sum=42')) resolve()
+      },
+      ({ kind }) => reject(new Error(`${label}: terminal ended: ${kind}`)),
+    )
+  })
+  terminal.send(new TextEncoder().encode('echo sum=$((40+2))\n'))
+  await echoed
+  const running = async () => (await listTerminals(session, fixture.realm!)).map(({ id }) => id)
+  check((await running()).includes(terminal.session), `${label}: terminal is not listed`)
+  terminal.detach()
+  await terminateTerminal(session, fixture.realm!, terminal.session)
+  check(!(await running()).includes(terminal.session), `${label}: terminal was not ended`)
+
   check(session.isConnected(), `${label}: feature cleanup closed the session`)
 }
 
 export async function exercise(fixture: Record<string, string>) {
+  setActivePinia(createPinia())
   const hash = Uint8Array.from(atob(fixture.hash!), (value) => value.charCodeAt(0))
   const routed = await connectTransport(
     fixture.webtransport!,
@@ -137,6 +161,7 @@ export async function exercise(fixture: Record<string, string>) {
       encryptedDownloads: true,
       encryptedUploads: true,
       concurrentShells: true,
+      terminals: true,
       routed: true,
       webrtc: true,
     }

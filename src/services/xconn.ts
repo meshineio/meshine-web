@@ -25,6 +25,11 @@ type Dictionary = Record<string, unknown>
 
 export type Session = Pick<OwnedSession, keyof OwnedSession>
 
+export interface RPCStreamPair extends ReadableWritablePair<Uint8Array, Uint8Array> {
+  /** What the call returned before its stream. */
+  value?: unknown
+}
+
 export class OwnedSession {
   constructor(native: CoreSession) {
     markRaw(this)
@@ -116,10 +121,12 @@ export class OwnedSession {
     return this.native.details
   }
 
-  async openRPCStream(procedure: string, input = false): Promise<ReadableWritablePair<Uint8Array, Uint8Array>> {
+  /** arg goes with a call that returns its stream, so not with input, which offers one. */
+  async openRPCStream(procedure: string, input = false, arg?: Uint8Array): Promise<RPCStreamPair> {
     const cancellation = new AbortController()
     let stream: RPCStream
     let failure: unknown
+    let value: unknown
     if (input) {
       const offered = await this.native.offerStream()
       stream = offered.stream
@@ -129,7 +136,9 @@ export class OwnedSession {
           return stream.close()
         })
     } else {
-      const result = await this.native.call(procedure).signal(cancellation.signal)
+      const call = this.native.call(procedure).signal(cancellation.signal)
+      const result = await (arg ? call.arg(arg) : call)
+      value = result.args[0]
       stream = await result.argStream(1)
     }
     const close = async () => {
@@ -137,6 +146,7 @@ export class OwnedSession {
       await stream.close()
     }
     return {
+      value,
       readable: new ReadableStream<Uint8Array>({
         async pull(controller) {
           try {
