@@ -259,21 +259,29 @@ async function connectSession(): Promise<boolean> {
   try {
     const session = await sessionCacheStore.acquire(props.realm)
     if (!session) return false
-    await session.call('com.deskconn.ping')
+    // All at once, as each takes a round trip. Only the ping tells whether the machine is there.
+    const reached = session.call('com.deskconn.ping')
+    const isDesktopCall = session.call('com.deskconn.device.is_desktop')
+    isDesktopCall.catch(() => {})
+    const fetched = Promise.all([
+      capabilitiesStore.fetch(props.realm, reached),
+      settingsStore.fetchMachineSettings(props.realm),
+    ])
+    fetched.catch(() => {})
+    await reached
     sessionCacheStore.reportReachable(props.realm)
 
     // Older deskconnd builds don't register this RPC at all — NoSuchProcedure
     // there isn't "not a desktop", it's "unknown", so assume desktop rather
     // than hiding screenshot.
     try {
-      const isDesktopResult = await session.call('com.deskconn.device.is_desktop')
+      const isDesktopResult = await isDesktopCall
       isDesktop.value = !!isDesktopResult.args?.[0]
     } catch {
       isDesktop.value = true
     }
 
-    await capabilitiesStore.fetch(props.realm)
-    await settingsStore.fetchMachineSettings(props.realm)
+    await fetched
     reopenSavedWindows(session)
 
     session.onDisconnect(async () => {

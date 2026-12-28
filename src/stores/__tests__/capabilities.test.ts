@@ -24,6 +24,17 @@ it('lists an app only once the machine has answered', async () => {
   expect(store.isListed('m', 'videos')).toBe(false)
 })
 
+it('does not take an offline machine for one without capabilities', async () => {
+  const store = useCapabilitiesStore()
+  encryptedCall.mockRejectedValueOnce(new Error('no such procedure'))
+  await store.fetch('offline', Promise.reject(new Error('no such procedure')))
+  expect(store.isListed('offline', 'pictures')).toBe(false)
+
+  encryptedCall.mockRejectedValueOnce(new Error('no such procedure'))
+  await store.fetch('old', Promise.resolve())
+  expect(store.isListed('old', 'pictures')).toBe(true)
+})
+
 it('lists every app of a machine without capabilities', async () => {
   const store = useCapabilitiesStore()
   encryptedCall.mockRejectedValueOnce(new Error('no such procedure'))
