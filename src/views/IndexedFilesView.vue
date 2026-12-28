@@ -3,11 +3,13 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useMachinesStore } from '@/stores/machines'
+import { useSettingsStore } from '@/stores/settings'
 import EmbeddedIndexedFiles from '@/components/EmbeddedIndexedFiles.vue'
 import { openFiles } from '@/router/navigation'
 
 const route = useRoute()
 const machinesStore = useMachinesStore()
+const settingsStore = useSettingsStore()
 
 const realm = computed(() => route.params.realm as string)
 const category = computed(() => route.params.category as string)
@@ -23,7 +25,7 @@ function onOpenFiles(path: string) {
 </script>
 
 <template>
-  <div class="indexed-files-page fade-in-up">
+  <div class="indexed-files-page fade-in-up" :class="{ 'dark-ui': settingsStore.filesDark }">
     <EmbeddedIndexedFiles
       :realm="realm"
       :category="category"
@@ -36,6 +38,7 @@ function onOpenFiles(path: string) {
 
 <style scoped>
 .indexed-files-page {
+  background: var(--ui-bg, transparent);
   display: flex;
   flex-direction: column;
   flex: 1;

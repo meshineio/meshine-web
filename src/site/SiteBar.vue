@@ -137,9 +137,9 @@ async function signOut() {
 /* Bootstrap's menu, looking as the apps' own (EmbeddedDesktopFiles' .entry-dropdown). */
 .site-tabs-row .dropdown-menu {
   padding: 0.3rem;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--ui-line, rgba(0, 0, 0, 0.08));
   border-radius: 12px;
-  background: #fff;
+  background: var(--ui-bg, #fff);
   box-shadow:
     0 8px 28px rgba(0, 0, 0, 0.14),
     0 2px 8px rgba(0, 0, 0, 0.07);
@@ -149,7 +149,7 @@ async function signOut() {
 .site-tabs-row :deep(.dropdown-item) {
   padding: 0.55rem 0.7rem;
   border-radius: 8px;
-  color: #21313f;
+  color: var(--ui-strong, #21313f);
   font-size: 0.85rem;
   font-weight: 600;
   transition: background 0.12s;
@@ -158,13 +158,13 @@ async function signOut() {
 .site-tabs-row :deep(.dropdown-item:hover),
 .site-tabs-row :deep(.dropdown-item:focus),
 .site-tabs-row :deep(.dropdown-item:active) {
-  background: #f1f5f9;
-  color: #21313f;
+  background: var(--ui-hover, #f1f5f9);
+  color: var(--ui-strong, #21313f);
 }
 
 .site-tabs-row :deep(.dropdown-divider) {
   margin: 0.2rem 0.5rem;
-  border-color: #e2e8f0;
+  border-color: var(--ui-line, #e2e8f0);
   opacity: 1;
 }
 

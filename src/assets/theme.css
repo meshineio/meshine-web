@@ -249,8 +249,8 @@ a:hover {
 /* GNOME/Adwaita-style dialog: off-white card with a thin border and a soft
    shadow, rather than a pure-white card floating on blur alone. */
 .action-dialog {
-  background: #fafafa;
-  border: 1px solid rgba(0, 0, 0, 0.09);
+  background: var(--ui-bg, #fafafa);
+  border: 1px solid var(--ui-line, rgba(0, 0, 0, 0.09));
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
   width: 100%;
@@ -262,13 +262,13 @@ a:hover {
 .dialog-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1e1e1e;
+  color: var(--ui-strong, #1e1e1e);
   margin-bottom: 0.75rem;
   overflow-wrap: anywhere;
 }
 
 .dialog-body {
-  color: #5e5c64;
+  color: var(--ui-text, #5e5c64);
   font-size: 0.9rem;
   margin-bottom: 1.25rem;
 }
@@ -281,19 +281,19 @@ a:hover {
 
 .dialog-btn {
   padding: 0.55rem 1.1rem;
-  border: 1px solid rgba(0, 0, 0, 0.09);
+  border: 1px solid var(--ui-line, rgba(0, 0, 0, 0.09));
   border-radius: 8px;
   font-weight: 600;
   font-size: 0.9rem;
-  background: #e9e9e8;
-  color: #1e1e1e;
+  background: var(--ui-hover, #e9e9e8);
+  color: var(--ui-strong, #1e1e1e);
   cursor: pointer;
   transition: background 0.15s;
   min-width: 80px;
 }
 
 .dialog-btn:hover:not(:disabled) {
-  background: #dfdfdd;
+  background: var(--ui-line, #dfdfdd);
 }
 
 .dialog-btn:disabled {
@@ -319,6 +319,36 @@ a:hover {
 
 .dialog-btn-danger:hover:not(:disabled) {
   background: var(--theme-danger-hover);
+}
+
+/* The Files app in the dark: its colours are var(--ui-*, <the light one>), which only this sets. */
+.dark-ui {
+  --ui-bg: #1e1e1e;
+  --ui-sunken: #18181a;
+  --ui-hover: #2c2c30;
+  --ui-line: #3a3a3f;
+  --ui-line-strong: #56565c;
+  --ui-strong: #e4e4e7;
+  --ui-text: #c3c8d0;
+  --ui-muted: #94a3b8;
+  --theme-primary: #2563eb;
+  --theme-primary-hover: #1d4ed8;
+  --theme-accent: #3b82f6;
+  --theme-accent-soft: #1e3a5f;
+  --theme-danger: #ef4444;
+  --theme-danger-soft: #4c1d1d;
+  --bs-secondary-color: var(--ui-muted);
+  color-scheme: dark;
+  color: var(--ui-text);
+}
+
+.dark-ui :is(h3, h4) {
+  color: var(--ui-strong);
+}
+
+/* Icons' pale backgrounds are inline (iconStyleForEntry): their own colour, faintly, instead. */
+.dark-ui :is(.entry-icon:not(.entry-icon--thumb), .properties-icon) {
+  background: color-mix(in srgb, currentColor 16%, transparent) !important;
 }
 
 /* Modal Styling */

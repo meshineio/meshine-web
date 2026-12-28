@@ -45,6 +45,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const singleClickOpen = ref(
     (localStorage.getItem('setting_single_click_open') ?? String(window.matchMedia('(hover: none)').matches)) === 'true',
   )
+  const filesDark = ref(localStorage.getItem('setting_files_dark') === 'true')
   const showLogicalCpus = ref(localStorage.getItem('setting_show_logical_cpus') === 'true')
   // Dock position and resource monitor refresh interval are per-machine —
   // set via the "Settings" app inside each machine's dock, not a global
@@ -158,6 +159,11 @@ export const useSettingsStore = defineStore('settings', () => {
     localStorage.setItem('setting_single_click_open', String(value))
   }
 
+  function setFilesDark(value: boolean) {
+    filesDark.value = value
+    localStorage.setItem('setting_files_dark', String(value))
+  }
+
   function setShowLogicalCpus(value: boolean) {
     showLogicalCpus.value = value
     localStorage.setItem('setting_show_logical_cpus', String(value))
@@ -180,6 +186,7 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     lastRealm, setLastRealm, clearLastRealm,
     singleClickOpen, setSingleClickOpen,
+    filesDark, setFilesDark,
     showLogicalCpus, setShowLogicalCpus,
     getDockPosition, setDockPosition,
     getResourceMonitorInterval, setResourceMonitorInterval,

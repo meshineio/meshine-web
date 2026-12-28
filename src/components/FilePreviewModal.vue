@@ -15,6 +15,7 @@ import { canStreamRanges, requestRangeStream } from '@/services/fileStream'
 import { uploadFileToPath, type UploadProgress } from '@/utils/fileUpload'
 import { downloadUrl, downloadBlob } from '@/utils/download'
 import DownloadToast from '@/components/DownloadToast.vue'
+import { useSettingsStore } from '@/stores/settings'
 import { streamFileData, downloadFile, ensureDownloadServiceWorker, type DownloadProgressState } from '@/utils/fileDownload'
 import { dirName, joinPath } from '@/utils/filePath'
 import { openMediaStream } from '@/utils/mediaStream'
@@ -51,6 +52,8 @@ const emit = defineEmits<{
   // Saved with the window, so it reopens on the file stepped to.
   'update-props': [props: { entry: PreviewEntry }]
 }>()
+
+const settingsStore = useSettingsStore()
 
 // Absent when there's no FloatingWindow ancestor — the download button then
 // renders inline instead of teleporting into the window's titlebar.
@@ -720,7 +723,7 @@ onUnmounted(() => {
 
   <!-- Save-as dialog -->
   <Teleport to="body">
-    <div v-if="showSaveDialog" class="save-dialog-overlay" @click.self="!savingEdit && (showSaveDialog = false)">
+    <div v-if="showSaveDialog" class="save-dialog-overlay" :class="{ 'dark-ui': settingsStore.filesDark }" @click.self="!savingEdit && (showSaveDialog = false)">
       <div class="action-dialog save-dialog">
         <h4 class="dialog-title">Save image</h4>
         <label class="save-dialog-option">
@@ -766,7 +769,7 @@ onUnmounted(() => {
   width: 100%;
   min-height: 0;
   overflow: hidden;
-  background: #fff;
+  background: var(--ui-bg, #fff);
 }
 
 /* Teleported into the FloatingWindow's titlebar, beside minimize/maximize/close
@@ -775,10 +778,10 @@ onUnmounted(() => {
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 1px solid #d9dee4;
+  border: 1px solid var(--ui-line-strong, #d9dee4);
   border-radius: 50%;
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--ui-hover, #f1f5f9);
+  color: var(--ui-muted, #64748b);
   font-size: 0.6rem;
   display: inline-flex;
   align-items: center;
@@ -786,11 +789,11 @@ onUnmounted(() => {
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.preview-download-btn:hover { background: #e2e8f0; color: #111827; }
+.preview-download-btn:hover { background: var(--ui-line, #e2e8f0); color: var(--ui-strong, #111827); }
 .preview-download-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .preview-body { flex: 1; overflow: auto; display: flex; flex-direction: column; min-height: 0; }
-.preview-state { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 2rem; color: #617182; min-height: 220px; }
+.preview-state { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 2rem; color: var(--ui-muted, #617182); min-height: 220px; }
 .preview-progress-text { font-size: 0.85rem; color: #94a3b8; margin: 0; }
 
 .preview-image-wrap { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem; background: #0d0d0d; min-height: 300px; overflow: hidden; }
@@ -852,7 +855,7 @@ onUnmounted(() => {
 
 .preview-audio-wrap { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 1.25rem; padding: 3rem 2rem; }
 .audio-icon { font-size: 4rem; color: #94a3b8; line-height: 1; }
-.audio-name { font-weight: 600; color: #21313f; text-align: center; margin: 0; overflow-wrap: anywhere; }
+.audio-name { font-weight: 600; color: var(--ui-strong, #21313f); text-align: center; margin: 0; overflow-wrap: anywhere; }
 .preview-audio { width: 100%; max-width: 420px; }
 
 .preview-video-wrap { flex: 1; display: flex; align-items: center; justify-content: center; background: #0d0d0d; min-height: 300px; overflow: hidden; }
@@ -949,7 +952,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.85rem;
-  color: #334155;
+  color: var(--ui-text, #334155);
   padding: 0.35rem 0;
   cursor: pointer;
 }
@@ -958,7 +961,7 @@ onUnmounted(() => {
   width: calc(100% - 1.6rem);
   margin: 0.35rem 0 0.25rem 1.6rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--ui-line-strong, #cbd5e1);
   border-radius: 8px;
   font-size: 0.85rem;
   box-sizing: border-box;

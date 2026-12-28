@@ -593,6 +593,17 @@ function appComponent(appId: string): Component | undefined {
   return appId.startsWith('manifest:') ? ManifestAppPanel : appComponents[appId]
 }
 
+// Files in its dark mode, and what it opens a file in.
+function isDarkFiles(appId: string) {
+  return settingsStore.filesDark && (appId === 'files' || appComponents[appId] === FilePreviewModal)
+}
+
+function windowVars(appId: string) {
+  if (appId === 'terminal') return terminalWindowVars.value
+  if (appId === 'text-editor') return { '--fwin-dark-bar': 'var(--tab-bar)' }
+  if (isDarkFiles(appId)) return { '--fwin-dark-bar': 'var(--ui-bg)' }
+}
+
 function windowProps(win: { id: string; appId: string; props: Record<string, unknown> }) {
   const focused = focusedId.value === win.id
   if (win.appId.startsWith('manifest:')) return { realm: props.realm, appId: win.appId.slice('manifest:'.length) }
@@ -996,8 +1007,9 @@ onUnmounted(() => {
           :focused="focusedId === win.id"
           :mobile="isMobile"
           :use-toolbar-titlebar="win.appId === 'files' || win.appId === 'terminal' || win.appId === 'text-editor'"
-          :dark-titlebar="win.appId === 'terminal' || win.appId === 'text-editor' || win.appId === 'agents'"
-          :style="win.appId === 'terminal' ? terminalWindowVars : win.appId === 'text-editor' ? { '--fwin-dark-bar': 'var(--tab-bar)' } : undefined"
+          :dark-titlebar="win.appId === 'terminal' || win.appId === 'text-editor' || win.appId === 'agents' || isDarkFiles(win.appId)"
+          :class="{ 'dark-ui': isDarkFiles(win.appId) }"
+          :style="windowVars(win.appId)"
           :inset-left="insetLeft"
           :inset-right="insetRight"
           :inset-bottom="insetBottom"
