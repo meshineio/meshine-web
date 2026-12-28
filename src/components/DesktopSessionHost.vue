@@ -997,7 +997,7 @@ onUnmounted(() => {
           :mobile="isMobile"
           :use-toolbar-titlebar="win.appId === 'files' || win.appId === 'terminal' || win.appId === 'text-editor'"
           :dark-titlebar="win.appId === 'terminal' || win.appId === 'text-editor' || win.appId === 'agents'"
-          :style="win.appId === 'terminal' ? terminalWindowVars : undefined"
+          :style="win.appId === 'terminal' ? terminalWindowVars : win.appId === 'text-editor' ? { '--fwin-dark-bar': 'var(--tab-bar)' } : undefined"
           :inset-left="insetLeft"
           :inset-right="insetRight"
           :inset-bottom="insetBottom"

@@ -16,6 +16,12 @@
   --theme-danger-soft: #fee2e2;
   --theme-surface: rgba(255, 255, 255, 0.95);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Tabs (TabStrip): the open one is the page's colour and runs into it, the others lie flat on
+     the bar. These are the editor's; the terminal and the files site set their own. */
+  --tab-page: #1e1e1e;
+  --tab-bar: #141416;
+  --tab-fg: #d4d4d4;
+  --tab-muted: #94a3b8;
 
   /* Bootstrap Overrides */
   --bs-body-font-family: 'Nunito', sans-serif;

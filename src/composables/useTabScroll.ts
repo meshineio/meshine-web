@@ -20,11 +20,5 @@ export function useTabScroll() {
     tabsListRef.value?.scrollBy({ left: delta, behavior: 'smooth' })
   }
 
-  function scrollTabsToEnd() {
-    const el = tabsListRef.value
-    if (!el) return
-    el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
-  }
-
-  return { tabsListRef, tabsScrollLeft, tabsScrollMax, updateTabsScroll, scrollTabsBy, scrollTabsToEnd }
+  return { tabsListRef, tabsScrollLeft, tabsScrollMax, updateTabsScroll, scrollTabsBy }
 }

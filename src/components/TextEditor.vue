@@ -1815,17 +1815,15 @@ onUnmounted(() => {
 .editor-action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Toolbar: Files menu button + tab strip ── */
-/* Bleeds into the titlebar's own padding, same as TerminalPanel's .tab-bar —
-   without this, the titlebar ends up taller here than in the terminal since
-   its 0.25rem/0.6rem padding would otherwise sit on top of the tab strip's
-   own 32px height instead of being absorbed by it. */
+/* On the titlebar's bottom edge, as TerminalPanel's strip. */
 .editor-toolbar {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   width: 100%;
   min-width: 0;
-  margin: -0.25rem 0 -0.25rem -0.6rem;
+  align-self: flex-end;
+  margin: 0 0 var(--fwin-tabs-drop, 0) -0.6rem;
 }
 
 .files-menu-btn {
@@ -1931,8 +1929,8 @@ onUnmounted(() => {
   transition: inset 0.1s ease, width 0.1s ease, height 0.1s ease;
 }
 
-/* One strip per pane in the titlebar; only the focused pane's active tab
-   keeps the accent underline, marking what Save/Download/Ctrl+S act on. */
+/* One strip per pane in the titlebar; the unfocused pane's open tab
+   is muted, as Save/Download/Ctrl+S act on the other's. */
 .editor-toolbar-panes {
   display: flex;
   flex: 1;
@@ -1948,14 +1946,14 @@ onUnmounted(() => {
   z-index: 6;
   order: 2;
   flex-shrink: 0;
-  background: #2b2b2b;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 0.25rem;
+  background: var(--tab-bar);
 }
 .editor-toolbar-pane + .editor-toolbar-pane {
   border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
-.editor-toolbar-pane-unfocused :deep(.tab-active) {
-  box-shadow: none;
+.editor-toolbar-pane-unfocused :deep(.tab-item.tab-active) {
+  color: var(--tab-muted);
 }
 .editor-toolbar-pane-drop {
   background: rgba(127, 180, 224, 0.18);

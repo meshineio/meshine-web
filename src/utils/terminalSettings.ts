@@ -116,12 +116,17 @@ export const terminalCssVars = computed(() => {
     '--term-border': mix(13),
     '--term-hover': mix(7, 'transparent'),
     '--term-active': mix(13, 'transparent'),
+    // Its tabs' (TabStrip): the bar is darker than the terminal, as the editor's is.
+    '--tab-page': background,
+    '--tab-bar': `color-mix(in srgb, ${background} 67%, #000)`,
+    '--tab-fg': foreground,
+    '--tab-muted': mix(62),
   }
 })
 
 /** The same for the window a terminal is in: see FloatingWindow's title bar. */
 export const terminalWindowVars = computed(() => ({
-  '--fwin-dark-bar': terminalCssVars.value['--term-bg'],
+  '--fwin-dark-bar': terminalCssVars.value['--tab-bar'],
   '--fwin-dark-btn': terminalCssVars.value['--term-active'],
   '--fwin-dark-btn-hover': `color-mix(in srgb, ${terminalTheme.value.foreground} 24%, transparent)`,
 }))

@@ -1428,6 +1428,8 @@ watch(() => props.focused, (focused) => {
 /* Starts where the terminal's text does, rather than at the titlebar's own padding. */
 .tab-bar-bleed {
   margin-left: -0.35rem;
+  align-self: flex-end;
+  margin-bottom: var(--fwin-tabs-drop, 0);
 }
 
 .terminal-body {

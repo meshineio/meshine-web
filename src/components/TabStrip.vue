@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
- * Shared titlebar tab strip for TerminalPanel and TextEditor — the two apps'
- * tabs only ever differed in the dirty-dot and preview-italic decorations
- * (both optional per-tab flags here), everything else (equal-width sizing,
- * scroll chevrons, hover/active look, close button) is identical chrome.
+ * The tab strip of every app and site, all with the one look: the open tab is the page's colour
+ * and runs into it, the others lie flat on the bar. Colours are the --tab-* variables (theme.css).
+ * It must sit on the bar's bottom edge, over its line, for the open tab to meet the page.
  */
 import { computed, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useTabScroll } from '@/composables/useTabScroll'
@@ -24,7 +23,7 @@ const props = defineProps<{
   newTabTitle: string
   /** Lets tabs be dragged out (TextEditor drops them into a split pane). */
   draggableTabs?: boolean
-  /** The terminal's look, deskconn-terminal's: in its theme (terminalCssVars), with tabs to drag into order. */
+  /** The terminal's tabs: dragged into order, and with a menu. */
   terminal?: boolean
 }>()
 
@@ -83,21 +82,7 @@ function endTabDrag() {
   dragOver.value = null
 }
 
-const { tabsListRef, tabsScrollLeft, tabsScrollMax, updateTabsScroll, scrollTabsBy, scrollTabsToEnd } = useTabScroll()
-
-// Equal-width tabs (GNOME/Yaru style): every tab gets the same share of the
-// available width, shrinking as more are added, capped between 80 and 160px.
-const tabWidth = ref(160)
-function updateTabsLayout() {
-  updateTabsScroll()
-  const el = tabsListRef.value
-  if (!el) return
-  const availableWidth = el.clientWidth
-  const count = props.tabs.length
-  tabWidth.value = count > 1 && availableWidth > 0
-    ? Math.max(80, Math.min(160, Math.floor(availableWidth / count)))
-    : 160
-}
+const { tabsListRef, tabsScrollLeft, tabsScrollMax, updateTabsScroll, scrollTabsBy } = useTabScroll()
 
 const tabButtonElMap = new Map<number, HTMLElement>()
 function setTabButtonEl(id: number, el: Element | null) {
@@ -107,32 +92,24 @@ function setTabButtonEl(id: number, el: Element | null) {
 
 let resizeObserver: ResizeObserver | null = null
 onMounted(() => {
-  updateTabsLayout()
+  updateTabsScroll()
   if (tabsListRef.value && typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(updateTabsLayout)
+    resizeObserver = new ResizeObserver(updateTabsScroll)
     resizeObserver.observe(tabsListRef.value)
   }
 })
 onUnmounted(() => resizeObserver?.disconnect())
 
-// Scroll the active tab into view whenever it changes. If it just landed at
-// the end of a longer list (a brand-new tab), scroll all the way to the end
-// instead of just to the tab — otherwise the "+" button right after it would
-// still be left off-screen.
+// Scroll the active tab into view whenever it changes. The second tick is for the chevrons, which
+// take room from the list as they appear.
 watch(
   () => [props.tabs.length, props.activeId] as const,
-  ([len, activeId], prev) => {
-    const prevLen = prev?.[0] ?? len
+  () => {
     nextTick(() => {
-      updateTabsLayout()
+      updateTabsScroll()
       nextTick(() => {
-        const isLastTab = props.tabs.length > 0 && props.tabs[props.tabs.length - 1]?.id === activeId
-        if (activeId === null) return
-        if (len > prevLen && isLastTab) {
-          scrollTabsToEnd()
-        } else {
-          tabButtonElMap.get(activeId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-        }
+        if (props.activeId === null) return
+        tabButtonElMap.get(props.activeId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       })
     })
   },
@@ -168,7 +145,7 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
 </script>
 
 <template>
-  <div class="tab-bar" :class="{ 'tab-bar--terminal': terminal }">
+  <div class="tab-bar">
     <button
       v-if="tabsScrollMax > 0"
       class="tab-scroll-btn"
@@ -178,7 +155,6 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
     <div
       ref="tabsListRef"
       class="tabs-list"
-      :style="{ '--tabstrip-tab-width': `${tabWidth}px` }"
       @wheel="onTabsWheel"
       @scroll="updateTabsScroll"
     >
@@ -192,7 +168,7 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
           'tab-drop-after': index === dragOver && dragFrom! < index,
         }"
         :draggable="draggable"
-        :title="terminal ? tab.label : undefined"
+        :title="tab.label"
         @mousedown="onTabMouseDown(tab.id, $event)"
         @mouseup.prevent
         @click="draggable && emit('switch', tab.id)"
@@ -213,7 +189,6 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
           @click.stop="emit('close', tab.id, $event)"
         >&times;</span>
       </button>
-      <button v-if="!terminal" class="tab-add" :title="newTabTitle" @click="emit('add')">+</button>
     </div>
     <button
       v-if="tabsScrollMax > 0"
@@ -222,18 +197,15 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
       @click="scrollTabsBy(160)"
     ><i class="bi bi-chevron-right"></i></button>
     <!-- Beside the list rather than in it, so that it never scrolls away or covers a tab. -->
-    <button v-if="terminal" class="tab-add" :title="newTabTitle" @click="emit('add')">+</button>
+    <button class="tab-add" :title="newTabTitle" @click="emit('add')">+</button>
   </div>
 </template>
 
 <style scoped>
-/* No titlebar-bleed margin here on purpose — TerminalPanel (the strip's only
-   content) and TextEditor (strip alongside a "Files" button) sit differently
-   inside the titlebar, so each applies its own bleed margin to whichever
-   element is the actual direct child of the titlebar (see their own styles). */
 .tab-bar {
+  --tab-hover: color-mix(in srgb, var(--tab-fg) 9%, transparent);
   display: flex;
-  align-items: stretch;
+  align-items: center;
   overflow: hidden;
   flex: 1 1 auto;
   min-width: 0;
@@ -241,8 +213,8 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
 
 .tabs-list {
   display: flex;
-  align-items: stretch;
-  flex: 1 1 auto;
+  /* No wider than its tabs, for the + to follow the last. */
+  flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -253,37 +225,33 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
 }
 .tabs-list::-webkit-scrollbar { display: none; }
 
-/* GNOME/Yaru style: inactive tabs blend into the bar, the active tab gets a
-   lighter "pressed in" panel with a pink accent underline. Equal-width,
-   shrinking to fit as more tabs are added (see tabWidth above). */
+/* Equal widths, shrinking to fit as more tabs are added. width as well as flex-basis: Firefox
+   sizes a strip that hugs its tabs by width alone, and comes out too narrow for them. */
 .tab-item {
-  flex: 0 0 var(--tabstrip-tab-width, 160px);
-  width: var(--tabstrip-tab-width, 160px);
-  max-width: var(--tabstrip-tab-width, 160px);
+  flex: 0 1 180px;
+  width: 180px;
   min-width: 80px;
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 0 8px 0 10px;
-  height: 32px;
+  padding: 0 6px 0 10px;
+  height: 36px;
   background: transparent;
   border: none;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  color: #a9a9a9;
-  font-size: 0.72rem;
+  border-radius: 6px 6px 0 0;
+  color: var(--tab-muted);
+  font-size: 0.8rem;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   transition: background 0.12s, color 0.12s;
 }
-.tab-item:hover { background: rgba(255, 255, 255, 0.06); color: #e2e8f0; }
-.tab-item.tab-active {
-  background: #4a4a4a;
-  color: #fff;
-  box-shadow: inset 0 -2px 0 var(--theme-accent-light);
-}
+.tab-item:hover { background: var(--tab-hover); color: var(--tab-fg); }
+.tab-item.tab-active { background: var(--tab-page); color: var(--tab-fg); }
 .tab-item.tab-preview .tab-label { font-style: italic; }
+.tab-item.tab-drop-before { box-shadow: inset 2px 0 0 var(--tab-fg); }
+.tab-item.tab-drop-after { box-shadow: inset -2px 0 0 var(--tab-fg); }
 
 .tab-dot {
   width: 6px;
@@ -303,33 +271,32 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
 
 .tab-close {
   flex-shrink: 0;
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   border-radius: 4px;
   color: inherit;
-  font-size: 0.9rem;
+  font-size: 1rem;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  opacity: 0.4;
+  opacity: 0.5;
   transition: opacity 0.1s, background 0.1s;
   user-select: none;
 }
-.tab-close:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.15); }
+.tab-close:hover { opacity: 1; background: color-mix(in srgb, var(--tab-fg) 15%, transparent); }
 
-/* width as well as flex-basis: Firefox sizes a strip that hugs its tabs (the files site's) by
-   width alone, and comes out too narrow for them. */
-.tab-scroll-btn {
+.tab-scroll-btn,
+.tab-add {
   flex: 0 0 28px;
   width: 28px;
-  height: 32px;
+  height: 28px;
   padding: 0;
   background: transparent;
   border: none;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  color: #a9a9a9;
+  border-radius: 4px;
+  color: var(--tab-muted);
   font-size: 0.65rem;
   cursor: pointer;
   display: flex;
@@ -337,93 +304,14 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
   justify-content: center;
   transition: background 0.12s, color 0.12s;
 }
-.tab-scroll-btn:last-child {
-  border-right: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-}
-.tab-scroll-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: #e2e8f0; }
+.tab-add { margin-left: 2px; font-size: 1.1rem; }
+.tab-scroll-btn:hover:not(:disabled),
+.tab-add:hover { background: var(--tab-hover); color: var(--tab-fg); }
 .tab-scroll-btn:disabled { opacity: 0.25; cursor: default; }
-
-.tab-add {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 32px;
-  background: transparent;
-  border: none;
-  color: #a9a9a9;
-  font-size: 1.1rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.12s, color 0.12s;
-  border-radius: 4px;
-  margin: 2px 2px 2px 1px;
-}
-.tab-add:hover { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; }
-
-/* The terminal's: pills on the terminal's own background. They shrink by CSS alone, which leaves
-   the + its room. */
-.tab-bar--terminal {
-  --tab-height: 32px;
-  align-items: center;
-  gap: 2px;
-}
-.tab-bar--terminal .tabs-list {
-  align-items: center;
-  gap: 2px;
-  /* No wider than its tabs, for the + to follow the last. */
-  flex: 0 1 auto;
-}
-
-.tab-bar--terminal .tab-item {
-  flex: 0 1 180px;
-  width: 180px;
-  min-width: 72px;
-  max-width: none;
-  height: var(--tab-height);
-  gap: 4px;
-  padding: 0 4px 0 10px;
-  border-right: none;
-  border-radius: 7px;
-  color: var(--term-muted);
-  font-size: 13px;
-}
-.tab-bar--terminal .tab-item:hover { background: var(--term-hover); color: var(--term-fg); }
-.tab-bar--terminal .tab-item.tab-active {
-  background: var(--term-active);
-  color: var(--term-fg);
-  box-shadow: none;
-}
-.tab-bar--terminal .tab-item.tab-drop-before { box-shadow: inset 2px 0 0 var(--term-fg); }
-.tab-bar--terminal .tab-item.tab-drop-after { box-shadow: inset -2px 0 0 var(--term-fg); }
-
-.tab-bar--terminal .tab-close {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  font-size: 1rem;
-  opacity: 0;
-}
-.tab-bar--terminal .tab-active .tab-close,
-.tab-bar--terminal .tab-item:hover .tab-close { opacity: 0.7; }
-.tab-bar--terminal .tab-close:hover { background: var(--term-active); }
-
-.tab-bar--terminal .tab-add,
-.tab-bar--terminal .tab-scroll-btn {
-  flex: 0 0 var(--tab-height);
-  width: var(--tab-height);
-  height: var(--tab-height);
-  margin: 0;
-  border: none;
-  border-radius: 7px;
-  color: var(--term-muted);
-}
-.tab-bar--terminal .tab-add:hover,
-.tab-bar--terminal .tab-scroll-btn:hover:not(:disabled) { background: var(--term-hover); color: var(--term-fg); }
 
 /* Fingers need more to hit. */
 @media (pointer: coarse) {
-  .tab-bar--terminal { --tab-height: 34px; }
+  .tab-scroll-btn,
+  .tab-add { flex-basis: 36px; width: 36px; height: 36px; }
 }
 </style>
