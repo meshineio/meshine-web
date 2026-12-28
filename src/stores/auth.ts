@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { ApplicationError, CryptoSignAuthenticator, type ClientAuthenticator } from '@/services/xconn'
+import { ApplicationError, CryptoSignAuthenticator, renewHubConnection, type ClientAuthenticator } from '@/services/xconn'
 import {
   wampService,
   normalizeStandaloneURL,
@@ -558,6 +558,7 @@ export const useAuthStore = defineStore('auth', () => {
     useSessionCacheStore().invalidateAll()
     session.value?.leave().catch(console.error)
     session.value = null
+    renewHubConnection()
     setUser(null)
     localStorage.removeItem('last_active_user')
   }

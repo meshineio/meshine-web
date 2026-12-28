@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { AnonymousAuthenticator, MsgPackSerializer, WebRTCConnection } from '@xconnio/xconn'
-import { OwnedSession, connectTransport } from '../src/services/xconn'
+import { OwnedSession, connectHub, connectTransport, renewHubConnection } from '../src/services/xconn'
 import { requestRange, uploadFile } from '../src/services/fileStream'
 import { openShell } from '../src/services/shellStream'
 import { listTerminals, openTerminal, terminateTerminal } from '../src/services/terminalStream'
@@ -130,9 +130,40 @@ async function features(session: WampSession, fixture: Record<string, string>, l
   check(session.isConnected(), `${label}: feature cleanup closed the session`)
 }
 
+// Sessions to the Hub share a connection, which one closing or a renewal leaves to the others.
+async function sharedConnection(fixture: Record<string, string>, hash: Uint8Array<ArrayBuffer>) {
+  const Native = globalThis.WebTransport
+  let connections = 0
+  globalThis.WebTransport = class extends Native {
+    constructor(...args: ConstructorParameters<typeof Native>) {
+      super(...args)
+      connections++
+    }
+  }
+  const hashes = [{ algorithm: 'sha-256', value: hash }]
+  const open = () => connectHub(fixture.webtransport!, fixture.realm!, new AnonymousAuthenticator(), hashes)
+  try {
+    const sessions = await Promise.all([open(), open(), open()])
+    check(connections === 1, `shared: opened ${connections} connections`)
+    await sessions[0]!.close()
+    renewHubConnection()
+    const renewed = await open()
+    check(connections === 2, `shared: renewing opened ${connections - 1} connections`)
+    await renewed.close()
+    await features(sessions[1]!, fixture, 'shared')
+    await sessions[1]!.close()
+    check(sessions[2]!.isConnected(), 'shared: closing a session closed another')
+    await sessions[2]!.close()
+  } finally {
+    globalThis.WebTransport = Native
+    renewHubConnection()
+  }
+}
+
 export async function exercise(fixture: Record<string, string>) {
   setActivePinia(createPinia())
   const hash = Uint8Array.from(atob(fixture.hash!), (value) => value.charCodeAt(0))
+  await sharedConnection(fixture, hash)
   const routed = await connectTransport(
     fixture.webtransport!,
     fixture.realm!,
@@ -162,6 +193,7 @@ export async function exercise(fixture: Record<string, string>) {
       encryptedUploads: true,
       concurrentShells: true,
       terminals: true,
+      sharedConnection: true,
       routed: true,
       webrtc: true,
     }
