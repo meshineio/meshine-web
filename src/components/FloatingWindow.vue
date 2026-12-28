@@ -753,7 +753,7 @@ function startResize(e: PointerEvent, dir: string) {
 }
 
 /* --fwin-dark-bar, --fwin-dark-btn: an app's own colors for the bar and its buttons, which are
-   then flat, for the bar to be one with the app (the terminal). */
+   then flat. */
 .fwin-titlebar--dark {
   background: var(--fwin-dark-bar, linear-gradient(#3c3c3c, #333333));
   border-bottom: 1px solid var(--fwin-dark-bar, #1a1a1a);
@@ -823,8 +823,12 @@ function startResize(e: PointerEvent, dir: string) {
 }
 
 .fwin-toolbar-host--active {
+  /* What a tab strip in it takes as its bottom margin, to stand on the bar's bottom edge: the
+     bar's padding and line. */
+  --fwin-tabs-drop: calc(-0.25rem - 1px);
   display: flex;
   align-items: center;
+  align-self: stretch;
   flex: 1;
   min-width: 0;
   cursor: default;
@@ -930,6 +934,7 @@ function startResize(e: PointerEvent, dir: string) {
   order: 1;
   flex: 0 0 100%;
   padding-bottom: 0.25rem;
+  --fwin-tabs-drop: calc(-0.5rem - 1px);
 }
 
 /* Flat, finger-sized icon buttons — the desktop window-control look (small

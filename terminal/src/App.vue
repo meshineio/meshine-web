@@ -219,37 +219,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown, true))
 <style>
 @import '@/site/site.css';
 
-/* Over a shell, slim and on the terminal's own background, with nothing between the two; the
-   machine list's navy otherwise. .site-app outranks the bar's own. */
-.site-app .site-bar--shell {
-  gap: 0.75rem;
-  min-height: 36px;
-  padding: 4px 10px;
-  border-bottom: none;
-  background: var(--term-bg);
-  font-size: 13px;
-}
-
-.site-app .site-bar--shell .site-brand {
-  font-weight: 600;
-}
-
-.site-app .site-bar--shell .site-user,
-.site-app .site-bar--shell .site-signout,
-.site-app .site-bar--shell .site-menu-btn {
-  color: var(--term-muted);
-  font-size: 12.5px;
-}
-
-.site-app .site-bar--shell .site-signout {
-  border-color: transparent;
-}
-
-.site-app .site-bar--shell :is(.site-signout, .site-menu-btn):hover {
-  background: var(--term-hover);
-  color: var(--term-fg);
-}
-
+/* Over a shell, the bar's menu is in the terminal's theme. .site-app outranks the bar's own. */
 .site-app .site-bar--shell .site-tabs-row .dropdown-menu {
   padding: 4px;
   border-color: var(--term-border);

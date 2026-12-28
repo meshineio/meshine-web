@@ -12,7 +12,7 @@ const props = defineProps<{
   tabs: T[]
   /** Null on the machine list, which shows no tabs: they stay open, behind it. */
   activeId: number | null
-  /** White, over a page that is; navy otherwise, as the machine list. */
+  /** Over a white page: its tabs in light colours. */
   light?: boolean
   /** The terminal's tabs: see TabStrip. */
   terminal?: boolean
@@ -51,7 +51,7 @@ async function signOut() {
 </script>
 
 <template>
-  <header class="site-bar" :class="{ 'site-bar--light': light }">
+  <header class="site-bar" :class="{ 'site-bar--tabs': activeId !== null, 'site-bar--light': light }">
     <RouterLink to="/" class="site-brand">Deskconn <span>{{ name }}</span></RouterLink>
     <div v-if="activeId !== null" class="site-tabs-row">
       <TabStrip
@@ -132,19 +132,6 @@ async function signOut() {
 
 .site-tabs {
   flex: 0 1 auto;
-}
-
-.site-tabs :deep(.tabs-list) {
-  flex: 0 1 auto;
-}
-
-.site-tabs:not(.tab-bar--terminal) :deep(.tab-item.tab-active) {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-/* No taller than the tabs, which would sit off-centre. */
-.site-tabs :deep(.tab-add) {
-  margin-block: 0;
 }
 
 /* Bootstrap's menu, looking as the apps' own (EmbeddedDesktopFiles' .entry-dropdown). */
@@ -244,56 +231,45 @@ async function signOut() {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* TabStrip is drawn for a dark bar. */
-.site-bar--light {
-  border-bottom-color: #e5e7eb;
-  background: #fff;
+/* With a tab open: in the tabs' colours, which stand on its bottom edge. */
+.site-bar--tabs {
+  padding-bottom: 0;
+  border-bottom-color: color-mix(in srgb, var(--tab-fg) 12%, var(--tab-bar));
+  background: var(--tab-bar);
 }
 
-.site-bar--light .site-brand {
-  color: #0f172a;
+.site-bar--light {
+  --tab-page: #fff;
+  --tab-bar: #e8ecf1;
+  --tab-fg: #0f172a;
+  --tab-muted: #475569;
+}
+
+.site-bar--tabs .site-tabs-row {
+  align-self: flex-end;
+  /* Over the bar's line, which the open tab hides. */
+  margin-bottom: -1px;
+}
+
+.site-bar--tabs .site-brand {
+  color: var(--tab-fg);
 }
 
 .site-bar--light .site-brand span {
   color: var(--theme-accent);
 }
 
-.site-bar--light .site-tabs :deep(.tab-item),
-.site-bar--light .site-tabs :deep(.tab-scroll-btn),
-.site-bar--light .site-tabs :deep(.tab-add) {
-  color: #475569;
-  border-color: #e5e7eb;
+.site-bar--tabs :is(.site-user, .site-signout, .site-menu-btn) {
+  color: var(--tab-muted);
 }
 
-.site-bar--light .site-tabs :deep(.tab-item:hover),
-.site-bar--light .site-tabs :deep(.tab-scroll-btn:hover:not(:disabled)),
-.site-bar--light .site-tabs :deep(.tab-add:hover) {
-  background: #f1f5f9;
-  color: #0f172a;
+.site-bar--tabs .site-signout {
+  border-color: color-mix(in srgb, var(--tab-fg) 25%, transparent);
 }
 
-.site-bar--light .site-tabs :deep(.tab-item.tab-active) {
-  background: #e2e8f0;
-  color: #0f172a;
-  box-shadow: inset 0 -2px 0 var(--theme-accent);
-}
-
-.site-bar--light .site-menu-btn {
-  color: #475569;
-}
-
-.site-bar--light .site-user {
-  color: #64748b;
-}
-
-.site-bar--light .site-signout {
-  border-color: #cbd5e1;
-  color: #334155;
-}
-
-.site-bar--light .site-menu-btn:hover,
-.site-bar--light .site-signout:hover {
-  background: #f1f5f9;
+.site-bar--tabs :is(.site-signout, .site-menu-btn):hover {
+  background: color-mix(in srgb, var(--tab-fg) 9%, transparent);
+  color: var(--tab-fg);
 }
 
 /* Phones: the tabs get a row of their own. */
