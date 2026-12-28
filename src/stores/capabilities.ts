@@ -28,13 +28,20 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
    * capabilities. */
   const byRealm = ref<Record<string, Capability[] | null>>({})
 
-  async function fetch(realm: string) {
+  /** reached, if given, rejects if the machine turns out to be offline: that fails this too, and
+   * says nothing about its capabilities. */
+  async function fetch(realm: string, reached?: Promise<unknown>) {
     const session = await sessionCacheStore.acquire(realm)
     if (!session) return
     try {
       byRealm.value[realm] =
         (await encryptedCall<Capability[]>(session, PROCEDURE_LIST)) ?? []
     } catch {
+      try {
+        await reached
+      } catch {
+        return
+      }
       // Older deskconnd without capabilities: every app stays available.
       // One that has listed them before just failed this time: keep that list.
       byRealm.value[realm] ??= null
