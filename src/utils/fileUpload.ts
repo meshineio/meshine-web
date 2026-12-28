@@ -23,3 +23,15 @@ export async function uploadFileToPath(
   await uploadFile(session, realm, destDir, fileName, file, onProgress, signal)
   notifyFileChanged(realm, joinPath(destDir, fileName))
 }
+
+// What was dropped, which has to be taken from the event before anything is awaited. A folder also
+// appears as a file, but can't be read as one.
+export function droppedItems(data: DataTransfer): (File | FileSystemDirectoryEntry)[] {
+  return Array.from(data.items)
+    .filter((item) => item.kind === 'file')
+    .map((item) => {
+      const entry = item.webkitGetAsEntry()
+      return entry?.isDirectory ? (entry as FileSystemDirectoryEntry) : item.getAsFile()
+    })
+    .filter((item) => item !== null)
+}

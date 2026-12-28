@@ -1,6 +1,7 @@
 import { ApplicationError } from '@/services/xconn'
 
 export const DESKTOP_OFFLINE_MESSAGE = 'Desktop is offline.'
+export const TRANSFER_FAILED_MESSAGE = 'Transfer failed, try again.'
 export const BACKEND_UPDATE_MESSAGE = 'This feature needs a newer version of the desktop backend. Please update it.'
 
 function errorUri(error: unknown): string {
@@ -39,6 +40,11 @@ export function isDataChannelClosedError(error: unknown): boolean {
 export function isKeysRejectedError(error: unknown): boolean {
   const text = errorText(error).toLowerCase()
   return text.includes('no session keys found') || text.includes('failed to decrypt')
+}
+
+// Only its text tells a missing path from any other invalid argument. Windows words it its own way.
+export function isFileNotFoundError(error: unknown): boolean {
+  return /no such file|cannot find the (file|path)|does not exist/i.test(errorText(error))
 }
 
 // errEditConflict — file changed on disk since it was read.

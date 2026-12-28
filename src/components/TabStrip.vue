@@ -7,6 +7,7 @@
  */
 import { computed, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useTabScroll } from '@/composables/useTabScroll'
+import { REMOTE_FILE_TYPE } from '@/utils/remoteFileDrag'
 
 interface TabStripTab {
   id: number
@@ -41,7 +42,32 @@ const draggable = computed(() => props.draggableTabs || props.terminal)
 // The terminal tab being dragged, and the one it's over, by index.
 const dragFrom = ref<number | null>(null)
 const dragOver = ref<number | null>(null)
+// Holding a dragged file over a tab shows that tab, to drop the file in it.
+let hoverTimer: number | undefined
+let hoverTab: number | null = null
+function onTabDragEnter(id: number, e: DragEvent) {
+  const types = e.dataTransfer?.types ?? []
+  if (!types.includes(REMOTE_FILE_TYPE) && !types.includes('Files')) return
+  if (id === hoverTab) return
+  clearTimeout(hoverTimer)
+  hoverTab = id
+  if (id !== props.activeId) hoverTimer = window.setTimeout(() => emit('switch', id), 500)
+}
+function onTabDragLeave(id: number, e: DragEvent) {
+  dragOver.value = null
+  // The next tab is entered before this one is left.
+  if (id !== hoverTab || (e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) return
+  clearTimeout(hoverTimer)
+  hoverTab = null
+}
+onUnmounted(() => clearTimeout(hoverTimer))
+
 function onTabDragOver(index: number, e: DragEvent) {
+  if (dragFrom.value === null && e.dataTransfer?.types.includes('Files')) {
+    // Dropped on the tab itself, the browser would leave the app to open it.
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'none'
+  }
   if (dragFrom.value === null) return
   e.preventDefault()
   dragOver.value = index
@@ -171,8 +197,9 @@ function onTabDragStart(tab: TabStripTab, index: number, e: DragEvent) {
         @mouseup.prevent
         @click="draggable && emit('switch', tab.id)"
         @dragstart="onTabDragStart(tab, index, $event)"
+        @dragenter="onTabDragEnter(tab.id, $event)"
         @dragover="onTabDragOver(index, $event)"
-        @dragleave="dragOver = null"
+        @dragleave="onTabDragLeave(tab.id, $event)"
         @drop="onTabDrop(index, $event)"
         @dragend="endTabDrag"
         @contextmenu.prevent="terminal && emit('tab-menu', tab.id, $event)"
