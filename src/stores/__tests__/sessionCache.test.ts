@@ -88,7 +88,8 @@ vi.mock('@xconnio/xconn', async (original) => ({
   ManagedPeer: fake.ManagedPeer,
 }))
 
-const { OwnedSession } = await import('@/services/xconn')
+const xconn = await import('@/services/xconn')
+const { OwnedSession } = xconn
 vi.mock('../auth', () => ({
   useAuthStore: () => ({
     shellWamp: async () => new OwnedSession(fake.routed as never),
@@ -136,6 +137,15 @@ beforeEach(() => {
 afterEach(() => {
   useSessionCacheStore().invalidateAll()
   vi.useRealTimers()
+})
+
+it('has the next session open a new connection once a machine stops answering', async () => {
+  const renew = vi.spyOn(xconn, 'renewHubConnection')
+  const { store, session } = await connect()
+  expect(renew).not.toHaveBeenCalled()
+  store.reportUnreachable(realm, session)
+  expect(renew).toHaveBeenCalledOnce()
+  renew.mockRestore()
 })
 
 describe('desktop session', () => {

@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import type { Session } from '@/services/xconn'
+import { renewHubConnection, type Session } from '@/services/xconn'
 import { ManagedSession } from '@/services/managedSession'
 import { useAuthStore } from './auth'
 
@@ -119,6 +119,7 @@ export const useSessionCacheStore = defineStore('sessionCache', () => {
     const session = cache.get(realm)
     if (!session) return
     cache.delete(realm)
+    renewHubConnection()
     session.leave().catch(() => {})
   }
 

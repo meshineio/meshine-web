@@ -1,9 +1,9 @@
 import {
-  connectCRA,
-  connectAnonymous,
-  connectCryptosign,
+  connectHub,
+  connectTransport,
   type WebTransportCertHash,
   type Session,
+  AnonymousAuthenticator,
   WAMPCRAAuthenticator,
   CryptoSignAuthenticator,
 } from '@/services/xconn'
@@ -81,16 +81,16 @@ export type WampSession = Session
 
 export const wampService = {
   async connectWithCRA(authId: string, secret: string): Promise<WampSession> {
-    return connectCRA(WAMP_WT_URL, WAMP_REALM, authId, secret, await fetchCertHashes())
+    return connectHub(WAMP_WT_URL, WAMP_REALM, new WAMPCRAAuthenticator(authId, secret), await fetchCertHashes())
   },
 
   async connectWithCryptosign(authId: string, privateKey: string, realm: string): Promise<WampSession> {
-    return connectCryptosign(WAMP_WT_URL, realm, authId, privateKey, await fetchCertHashes())
+    return connectHub(WAMP_WT_URL, realm, new CryptoSignAuthenticator(authId, privateKey), await fetchCertHashes())
   },
 
   // As `desk auth login` starts, before there's a key: only to redeem a sign-in code.
   async connectAnonymous(authId: string): Promise<WampSession> {
-    return connectAnonymous(WAMP_WT_URL, WAMP_REALM, authId, await fetchCertHashes())
+    return connectHub(WAMP_WT_URL, WAMP_REALM, new AnonymousAuthenticator(authId, {}), await fetchCertHashes())
   },
 
   async connectStandalone(creds: StandaloneCreds, realm: string): Promise<WampSession> {
@@ -99,8 +99,6 @@ export const wampService = {
     }
     // No certificate pinning: browsers only pin certificates valid for at most 14 days, so the
     // machine needs one from a CA the browser trusts (deskconnd --tls-cert/--tls-key).
-    return creds.privateKey
-      ? connectCryptosign(creds.url, realm, creds.authId, creds.privateKey)
-      : connectCRA(creds.url, realm, creds.authId, creds.password ?? '')
+    return connectTransport(creds.url, realm, standaloneAuthenticator(creds))
   },
 }

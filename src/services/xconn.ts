@@ -1,10 +1,8 @@
 /** App transport ownership and compatibility with DeskConn's RPC call sites. */
 import { markRaw, type Raw } from 'vue'
 import {
-  AnonymousAuthenticator,
   MsgPackSerializer,
-  CryptoSignAuthenticator,
-  WAMPCRAAuthenticator,
+  TransportPool,
   connect,
   type Session as CoreSession,
   type ClientAuthenticator,
@@ -14,6 +12,7 @@ import {
 export {
   ApplicationError,
   ProtocolError,
+  AnonymousAuthenticator,
   MsgPackSerializer,
   CryptoSignAuthenticator,
   WAMPCRAAuthenticator,
@@ -169,6 +168,19 @@ export class OwnedSession {
   }
 }
 
+// The connection to the Hub that its sessions share, trusting certificates with these hashes.
+let hub: { pool: TransportPool; hashes?: WebTransportCertHash[] } | undefined
+
+/** Has the next session to the Hub open a new connection, as the shared one may have died
+ * unnoticed. Open sessions keep theirs, which closes with the last. */
+export function renewHubConnection() {
+  const old = hub
+  hub = undefined
+  void old?.pool.close().catch(() => {})
+}
+
+globalThis.addEventListener?.('online', renewHubConnection)
+
 export async function connectTransport(
   url: string,
   realm: string,
@@ -183,31 +195,27 @@ export async function connectTransport(
   return new OwnedSession(session)
 }
 
-export function connectCRA(
+/** Connects to the Hub, over the connection its other sessions use. */
+export async function connectHub(
   url: string,
   realm: string,
-  authId: string,
-  secret: string,
+  authenticator: ClientAuthenticator,
   hashes?: WebTransportCertHash[],
 ) {
-  return connectTransport(url, realm, new WAMPCRAAuthenticator(authId, secret), hashes)
-}
-
-export function connectAnonymous(
-  url: string,
-  realm: string,
-  authId: string,
-  hashes?: WebTransportCertHash[],
-) {
-  return connectTransport(url, realm, new AnonymousAuthenticator(authId, {}), hashes)
-}
-
-export function connectCryptosign(
-  url: string,
-  realm: string,
-  authId: string,
-  key: string,
-  hashes?: WebTransportCertHash[],
-) {
-  return connectTransport(url, realm, new CryptoSignAuthenticator(authId, key), hashes)
+  const attempt = async (retry: boolean): Promise<OwnedSession> => {
+    if (hub && hub.hashes !== hashes) renewHubConnection()
+    const using = (hub ??= { pool: new TransportPool({ serverCertificateHashes: hashes }), hashes })
+    try {
+      return new OwnedSession(await connect(url, realm, {
+        authenticator,
+        serializer: new MsgPackSerializer(),
+        transportPool: using.pool,
+      }))
+    } catch (error) {
+      // Its connection was replaced meanwhile, which fails those still waiting for it.
+      if (retry && hub !== using) return attempt(false)
+      throw error
+    }
+  }
+  return attempt(true)
 }
