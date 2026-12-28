@@ -1371,6 +1371,10 @@ function toggleSettingsMenu() {
   settingsMenuVisible.value = true
 }
 
+function toggleDark() {
+  settingsStore.setFilesDark(!settingsStore.filesDark)
+}
+
 function closeSettingsMenu() {
   settingsMenuVisible.value = false
   settingsMenuPos.value = null
@@ -1412,6 +1416,7 @@ const commands = computed<Command[]>(() => {
   return [
     ...(currentBrowse.value ? [{ id: 'search', label: 'Search files', icon: 'bi-search', keys: ['Ctrl', 'F'], run: enterFileSearch }] : []),
     { id: 'hidden', label: showHiddenFiles.value ? 'Hide hidden files' : 'Show hidden files', icon: showHiddenFiles.value ? 'bi-eye-slash' : 'bi-eye', keys: ['Ctrl', 'H'], run: () => (showHiddenFiles.value = !showHiddenFiles.value) },
+    { id: 'dark', label: settingsStore.filesDark ? 'Light mode' : 'Dark mode', icon: settingsStore.filesDark ? 'bi-sun' : 'bi-moon', keywords: 'theme', run: toggleDark },
     { id: 'refresh', label: 'Refresh', icon: 'bi-arrow-clockwise', keywords: 'reload', keys: ['Ctrl', 'R'], run: refreshCurrentPath },
     ...(canGoUp.value ? [{ id: 'up', label: 'Go to parent folder', icon: 'bi-arrow-up', keywords: 'up', keys: ['⌫'], run: goUp }] : []),
     ...(canGoBack.value ? [{ id: 'back', label: 'Go back', icon: 'bi-arrow-left', run: goBack }] : []),
@@ -1558,6 +1563,10 @@ onUnmounted(() => {
         <button class="dropdown-item" @click="showHiddenFiles = !showHiddenFiles">
           <i class="bi" :class="showHiddenFiles ? 'bi-eye-slash' : 'bi-eye'"></i>
           {{ showHiddenFiles ? 'Hide hidden files' : 'Show hidden files' }}
+        </button>
+        <button class="dropdown-item" @click="toggleDark()">
+          <i class="bi" :class="settingsStore.filesDark ? 'bi-sun' : 'bi-moon'"></i>
+          {{ settingsStore.filesDark ? 'Light mode' : 'Dark mode' }}
         </button>
       </Teleport>
       <section class="toolbar-card" :class="{ 'toolbar-card--embedded': !!toolbarTarget }">
@@ -1987,6 +1996,10 @@ onUnmounted(() => {
         <i class="bi" :class="showHiddenFiles ? 'bi-eye-slash' : 'bi-eye'"></i>
         {{ showHiddenFiles ? 'Hide hidden files' : 'Show hidden files' }}
       </button>
+      <button class="dropdown-item" @click="toggleDark(); closeSettingsMenu()">
+        <i class="bi" :class="settingsStore.filesDark ? 'bi-sun' : 'bi-moon'"></i>
+        {{ settingsStore.filesDark ? 'Light mode' : 'Dark mode' }}
+      </button>
     </div>
   </div>
 
@@ -2200,8 +2213,8 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 0.5rem;
   overflow-x: auto;
-  background: #f8fafc;
-  border-right: 1px solid #e2e8f0;
+  background: var(--ui-sunken, #f8fafc);
+  border-right: 1px solid var(--ui-line, #e2e8f0);
 }
 
 .place-btn {
@@ -2212,7 +2225,7 @@ onUnmounted(() => {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #334155;
+  color: var(--ui-text, #334155);
   font-family: inherit;
   font-size: 0.9rem;
   font-weight: 500;
@@ -2222,17 +2235,17 @@ onUnmounted(() => {
 
 .place-btn .bi {
   font-size: 1.05rem;
-  color: #64748b;
+  color: var(--ui-muted, #64748b);
 }
 
 .place-btn:hover:not(:disabled) {
-  background: #eef2f6;
+  background: var(--ui-hover, #eef2f6);
 }
 
 .place-btn--active,
 .place-btn--active:hover:not(:disabled) {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--ui-line, #e2e8f0);
+  color: var(--ui-strong, #0f172a);
   font-weight: 600;
 }
 
@@ -2255,7 +2268,7 @@ onUnmounted(() => {
     order: 1;
     overflow: visible;
     border-right: none;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--ui-line, #e2e8f0);
     padding: 0.35rem;
   }
 
@@ -2283,8 +2296,8 @@ onUnmounted(() => {
 .toolbar-card,
 .browser-card,
 .state-card {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: var(--ui-bg, rgba(255, 255, 255, 0.95));
+  border: 1px solid var(--ui-bg, rgba(255, 255, 255, 0.5));
   border-radius: 16px;
   box-shadow:
     0 20px 25px -5px rgba(0, 0, 0, 0.05),
@@ -2312,8 +2325,8 @@ onUnmounted(() => {
   height: 32px;
   border: none;
   border-radius: 8px;
-  background: #fff;
-  color: #1e293b;
+  background: var(--ui-bg, #fff);
+  color: var(--ui-strong, #1e293b);
   font-size: 0.95rem;
   display: inline-flex;
   align-items: center;
@@ -2324,8 +2337,8 @@ onUnmounted(() => {
 }
 
 .tool-btn:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--ui-hover, #f1f5f9);
+  border-color: var(--ui-line-strong, #cbd5e1);
 }
 
 .tool-btn:disabled {
@@ -2366,7 +2379,7 @@ onUnmounted(() => {
   border-radius: 6px;
   padding: 0.25rem 0.35rem;
   background: transparent;
-  color: #475569;
+  color: var(--ui-text, #475569);
   font-weight: 600;
   font-size: 0.875rem;
   white-space: nowrap;
@@ -2374,19 +2387,19 @@ onUnmounted(() => {
 }
 
 .breadcrumb-chip:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--ui-hover, #f1f5f9);
+  color: var(--ui-strong, #0f172a);
 }
 
 .breadcrumb-chip-current {
-  color: #0f172a;
+  color: var(--ui-strong, #0f172a);
   font-weight: 700;
   cursor: default;
 }
 
 .breadcrumb-chip-current:hover {
   background: transparent;
-  color: #0f172a;
+  color: var(--ui-strong, #0f172a);
 }
 
 .breadcrumb-search-area {
@@ -2395,8 +2408,8 @@ onUnmounted(() => {
   gap: 0.5rem;
   padding: 0 0.85rem;
   border-radius: 12px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--ui-hover, #f1f5f9);
+  border: 1px solid var(--ui-line, #e2e8f0);
   min-height: 34px;
   cursor: pointer;
   overflow: hidden;
@@ -2404,18 +2417,18 @@ onUnmounted(() => {
 }
 
 .breadcrumb-search-area:hover {
-  border-color: #cbd5e1;
+  border-color: var(--ui-line-strong, #cbd5e1);
 }
 
 .breadcrumb-search-area--static {
   cursor: default;
-  color: #475569;
+  color: var(--ui-text, #475569);
   font-size: 0.85rem;
   font-weight: 600;
 }
 
 .breadcrumb-search-area--static:hover {
-  border-color: #e2e8f0;
+  border-color: var(--ui-line, #e2e8f0);
 }
 
 .breadcrumb-search-active {
@@ -2446,20 +2459,20 @@ onUnmounted(() => {
 }
 
 .breadcrumb-search-area--embedded {
-  background: #f1f5f9;
+  background: var(--ui-hover, #f1f5f9);
   border-color: transparent;
   min-height: 32px;
   padding: 0 0.75rem;
 }
 
 .breadcrumb-search-area--embedded:hover {
-  background: #e6ebf1;
+  background: var(--ui-hover, #e6ebf1);
   border-color: transparent;
 }
 
 .breadcrumb-search-area--embedded.breadcrumb-search-active {
-  background: #fff;
-  border-color: #e2e8f0;
+  background: var(--ui-bg, #fff);
+  border-color: var(--ui-line, #e2e8f0);
 }
 
 .search-spinner-wrap {
@@ -2484,7 +2497,7 @@ onUnmounted(() => {
 }
 
 .path-icon {
-  color: #64748b;
+  color: var(--ui-muted, #64748b);
   flex-shrink: 0;
 }
 
@@ -2493,7 +2506,7 @@ onUnmounted(() => {
   border: 0;
   outline: 0;
   background: transparent;
-  color: #21313f;
+  color: var(--ui-strong, #21313f);
 }
 
 .state-card,
@@ -2504,7 +2517,7 @@ onUnmounted(() => {
   justify-content: center;
   text-align: center;
   flex-direction: column;
-  color: #617182;
+  color: var(--ui-muted, #617182);
   padding: 2rem;
 }
 
@@ -2553,9 +2566,9 @@ onUnmounted(() => {
   pointer-events: none;
   font-size: 0.74rem;
   font-weight: 500;
-  color: #475569;
-  background: rgba(241, 245, 249, 0.92);
-  border: 1px solid #e2e8f0;
+  color: var(--ui-text, #475569);
+  background: var(--ui-hover, rgba(241, 245, 249, 0.92));
+  border: 1px solid var(--ui-line, #e2e8f0);
   padding: 0.2rem 0.6rem;
   border-radius: 6px;
   white-space: nowrap;
@@ -2618,7 +2631,7 @@ onUnmounted(() => {
   text-align: left;
   border: 1px solid rgba(113, 130, 149, 0.14);
   border-radius: 16px;
-  background: #fff;
+  background: var(--ui-bg, #fff);
   padding: 0.95rem 1rem;
   transition:
     border-color 0.15s ease,
@@ -2627,7 +2640,7 @@ onUnmounted(() => {
 
 .entry-row:hover,
 .entry-row.active {
-  border-color: rgba(0, 0, 0, 0.2);
+  border-color: var(--ui-line-strong, rgba(0, 0, 0, 0.2));
   box-shadow: 0 10px 24px rgba(71, 85, 105, 0.08);
 }
 
@@ -2675,14 +2688,14 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: #f8fafc;
-  color: #475569;
+  background: var(--ui-sunken, #f8fafc);
+  color: var(--ui-text, #475569);
   font-size: 1.15rem;
   flex: 0 0 auto;
 }
 
 .entry-name {
-  color: #21313f;
+  color: var(--ui-strong, #21313f);
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2693,12 +2706,12 @@ onUnmounted(() => {
   display: flex;
   gap: 0.75rem;
   flex-wrap: wrap;
-  color: #778697;
+  color: var(--ui-muted, #778697);
   font-size: 0.85rem;
 }
 
 .entry-size {
-  color: #4a5c6d;
+  color: var(--ui-text, #4a5c6d);
   font-size: 0.9rem;
   white-space: nowrap;
 }
@@ -2755,7 +2768,7 @@ onUnmounted(() => {
   border-radius: 12px;
   border: 0;
   background: transparent;
-  color: #64748b;
+  color: var(--ui-muted, #64748b);
   font-size: 1rem;
   display: inline-flex;
   align-items: center;
@@ -2765,8 +2778,8 @@ onUnmounted(() => {
 }
 
 .menu-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--ui-hover, #f1f5f9);
+  color: var(--ui-strong, #0f172a);
 }
 
 /* ── Paste button ── */
@@ -2826,10 +2839,10 @@ onUnmounted(() => {
 .entry-dropdown {
   position: fixed;
   z-index: 2001;
-  background: #fff;
+  background: var(--ui-bg, #fff);
   border-radius: 12px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.07);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--ui-line, rgba(0, 0, 0, 0.08));
   min-width: 152px;
   padding: 0.3rem;
   animation: dropdown-pop 0.13s var(--ease-out);
@@ -2842,7 +2855,7 @@ onUnmounted(() => {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #21313f;
+  color: var(--ui-strong, #21313f);
   font-size: 0.9rem;
   font-weight: 600;
   display: flex;
@@ -2853,7 +2866,7 @@ onUnmounted(() => {
 }
 
 .dropdown-item:hover {
-  background: #f1f5f9;
+  background: var(--ui-hover, #f1f5f9);
 }
 
 .dropdown-item-danger {
@@ -2866,7 +2879,7 @@ onUnmounted(() => {
 
 .dropdown-divider {
   height: 1px;
-  background: #e2e8f0;
+  background: var(--ui-line, #e2e8f0);
   margin: 0.2rem 0.5rem;
 }
 
@@ -2874,9 +2887,9 @@ onUnmounted(() => {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
+  border: 1.5px solid var(--ui-line, #e2e8f0);
   font-size: 1rem;
-  color: #21313f;
+  color: var(--ui-strong, #21313f);
   margin-bottom: 1rem;
   outline: none;
   transition: border-color 0.15s;
@@ -2884,7 +2897,7 @@ onUnmounted(() => {
 }
 
 .rename-input:focus {
-  border-color: #94a3b8;
+  border-color: var(--ui-line-strong, #94a3b8);
 }
 
 .rename-input:disabled {
@@ -2902,7 +2915,7 @@ onUnmounted(() => {
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
   font-size: 0.85rem;
-  color: #778697;
+  color: var(--ui-muted, #778697);
 }
 
 .share-limits .rename-input {
@@ -2923,8 +2936,8 @@ onUnmounted(() => {
   height: 36px;
   border: 0;
   border-radius: 50%;
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--ui-hover, #f1f5f9);
+  color: var(--ui-muted, #64748b);
   font-size: 0.9rem;
   display: inline-flex;
   align-items: center;
@@ -2934,8 +2947,8 @@ onUnmounted(() => {
 }
 
 .preview-close-btn:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--ui-line, #e2e8f0);
+  color: var(--ui-strong, #0f172a);
 }
 
 /* ── Desktop grid view (≥ 768px) ── */
@@ -2999,8 +3012,8 @@ onUnmounted(() => {
   }
 
   .entry-list.grid-view .entry-row:hover {
-    background: rgba(241, 245, 249, 0.9);
-    border-color: rgba(0, 0, 0, 0.07);
+    background: var(--ui-hover, rgba(241, 245, 249, 0.9));
+    border-color: var(--ui-line, rgba(0, 0, 0, 0.07));
     transform: none;
     box-shadow: none;
   }
@@ -3060,7 +3073,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 1rem;
   padding: 1.25rem 1.25rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--ui-line, #f1f5f9);
 }
 
 .properties-icon {
@@ -3082,7 +3095,7 @@ onUnmounted(() => {
 .properties-name {
   font-size: 1rem;
   font-weight: 700;
-  color: #1a2535;
+  color: var(--ui-strong, #1a2535);
   margin: 0 0 0.15rem;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -3090,7 +3103,7 @@ onUnmounted(() => {
 
 .properties-kind {
   font-size: 0.78rem;
-  color: #8896a4;
+  color: var(--ui-muted, #8896a4);
   font-weight: 500;
 }
 
@@ -3109,12 +3122,12 @@ onUnmounted(() => {
 }
 
 .prop-row:nth-child(odd) {
-  background: #f8fafc;
+  background: var(--ui-sunken, #f8fafc);
 }
 
 .prop-label {
   flex: 0 0 90px;
-  color: #7a8fa0;
+  color: var(--ui-muted, #7a8fa0);
   font-size: 0.8rem;
   font-weight: 600;
   padding-top: 1px;
@@ -3122,7 +3135,7 @@ onUnmounted(() => {
 
 .prop-value {
   flex: 1;
-  color: #1e2f3e;
+  color: var(--ui-strong, #1e2f3e);
   font-size: 0.83rem;
   font-weight: 500;
   overflow-wrap: anywhere;

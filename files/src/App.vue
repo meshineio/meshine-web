@@ -8,12 +8,14 @@ import { useMachineTabs } from '@/site/machineTabs'
 import SiteBar from '@/site/SiteBar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMachinesStore } from '@/stores/machines'
+import { useSettingsStore } from '@/stores/settings'
 
 const DesktopFilesView = defineAsyncComponent(() => import('@/views/DesktopFilesView.vue'))
 
 const route = useRoute()
 const authStore = useAuthStore()
 const machinesStore = useMachinesStore()
+const settingsStore = useSettingsStore()
 
 useAccountSession(useRouter())
 // This site's key may only work with files (user:files): no sharing, no account settings.
@@ -42,17 +44,18 @@ function addTab(realm = activeTab.value?.realm) {
   <div class="site-app">
     <SiteBar
       v-if="authStore.isAuthenticated"
+      :class="{ 'dark-ui': settingsStore.filesDark }"
       name="Files"
       :tabs="stripTabs"
       :active-id="openRealm ? activeId : null"
-      :light="!!openRealm"
+      :light="!!openRealm && !settingsStore.filesDark"
       @switch="(id) => showTab(tabs.find((t) => t.id === id)!)"
       @close="closeTab"
       @add="addTab"
     />
     <main class="site-main">
       <RouterView :key="route.path" />
-      <div v-for="tab in tabs" v-show="isShown(tab)" :key="tab.id" class="files-tab">
+      <div v-for="tab in tabs" v-show="isShown(tab)" :key="tab.id" class="files-tab" :class="{ 'dark-ui': settingsStore.filesDark }">
         <DesktopFilesView
           :realm="tab.realm"
           :initial-path="tab.initialPath"
@@ -72,6 +75,8 @@ body {
 }
 
 .files-tab {
+  /* The page's, as it fades in. */
+  background: var(--ui-bg, #fff);
   flex: 1;
   min-height: 0;
   display: flex;

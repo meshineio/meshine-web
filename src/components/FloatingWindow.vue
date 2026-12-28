@@ -64,6 +64,11 @@ function toggleMenu() {
   menuOpen.value = !menuOpen.value
 }
 
+// A command closes the menu; controls to use repeatedly (Screenshot's zoom) leave it open.
+function onMenuClick(e: MouseEvent) {
+  if ((e.target as Element).closest('.dropdown-item')) menuOpen.value = false
+}
+
 function captureRect(): DOMRect | null {
   return rootEl.value?.getBoundingClientRect() ?? null
 }
@@ -624,7 +629,7 @@ function startResize(e: PointerEvent, dir: string) {
         </div>
 
         <!-- Filled only by apps that teleport their own items in (floatingWindowMenuKey). -->
-        <div v-show="menuOpen" ref="menuDropdownRef" class="fwin-menu" @click.stop>
+        <div v-show="menuOpen" ref="menuDropdownRef" class="fwin-menu" @click.stop="onMenuClick">
           <div ref="menuExtraHostEl" class="fwin-menu-extra"></div>
         </div>
       </div>
@@ -884,8 +889,8 @@ function startResize(e: PointerEvent, dir: string) {
   margin-top: 4px;
   min-width: 170px;
   padding: 0.3rem;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  background: var(--ui-bg, #fff);
+  border: 1px solid var(--ui-line, #e2e8f0);
   border-radius: 8px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
   z-index: 20;

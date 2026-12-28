@@ -5,6 +5,7 @@ import EmbeddedDesktopFiles from '@/components/EmbeddedDesktopFiles.vue'
 import FilePreviewModal from '@/components/FilePreviewModal.vue'
 import DownloadToast from '@/components/DownloadToast.vue'
 import { floatingWindowActionsKey } from '@/composables/floatingWindowToolbar'
+import { useSettingsStore } from '@/stores/settings'
 import type { Session } from '@/services/xconn'
 import { downloadFile, type DownloadProgressState } from '@/utils/fileDownload'
 import { getFilePreviewType } from '@/utils/fileTypes'
@@ -20,6 +21,8 @@ const props = defineProps<{
   /** Takes the keyboard shortcuts: off for a tab that isn't showing. */
   focused?: boolean
 }>()
+
+const settingsStore = useSettingsStore()
 
 const emit = defineEmits<{ path: [path: string] }>()
 
@@ -42,7 +45,7 @@ function onPreviewFile(session: Session, entry: PreviewEntry, entries: PreviewEn
 </script>
 
 <template>
-  <div class="file-explorer-page fade-in-up">
+  <div class="file-explorer-page fade-in-up" :class="{ 'dark-ui': settingsStore.filesDark }">
     <EmbeddedDesktopFiles
       :realm="realm"
       :initial-path="initialPath"
@@ -52,7 +55,7 @@ function onPreviewFile(session: Session, entry: PreviewEntry, entries: PreviewEn
     />
   </div>
 
-  <div v-if="preview" class="file-preview-overlay" role="dialog" :aria-label="previewTitle">
+  <div v-if="preview" class="file-preview-overlay" :class="{ 'dark-ui': settingsStore.filesDark }" role="dialog" :aria-label="previewTitle">
     <div class="file-preview-bar">
       <span class="file-preview-title">{{ previewTitle }}</span>
       <div ref="previewActions" class="file-preview-actions"></div>
@@ -76,6 +79,7 @@ function onPreviewFile(session: Session, entry: PreviewEntry, entries: PreviewEn
 
 <style scoped>
 .file-explorer-page {
+  background: var(--ui-bg, transparent);
   padding: 0 1rem 1.5rem;
 }
 
@@ -95,7 +99,7 @@ function onPreviewFile(session: Session, entry: PreviewEntry, entries: PreviewEn
   z-index: 1050;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--ui-bg, #fff);
 }
 
 .file-preview-bar {
@@ -103,7 +107,7 @@ function onPreviewFile(session: Session, entry: PreviewEntry, entries: PreviewEn
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0.5rem 0.4rem 1rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--ui-line, #e5e7eb);
 }
 
 .file-preview-title {
@@ -133,13 +137,13 @@ function onPreviewFile(session: Session, entry: PreviewEntry, entries: PreviewEn
   border: none;
   border-radius: 8px;
   background: none;
-  color: #334155;
+  color: var(--ui-text, #334155);
   font-size: 1.15rem;
   cursor: pointer;
 }
 
 .file-preview-close:hover,
 .file-preview-actions :deep(button:hover:not(:disabled)) {
-  background: #f1f5f9;
+  background: var(--ui-hover, #f1f5f9);
 }
 </style>

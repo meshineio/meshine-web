@@ -24,7 +24,7 @@ export function iconClassForEntry(entry: IconEntry) {
 }
 
 export function iconStyleForEntry(entry: IconEntry): { color: string; background: string } {
-  if (entry.is_dir) return { color: '#334155', background: '#e2e8f0' }
+  if (entry.is_dir) return { color: 'var(--ui-text, #334155)', background: '#e2e8f0' }
   if (entry.is_symlink) return { color: '#a78bfa', background: '#ede9fe' }
 
   const lowered = entry.name.toLowerCase()
