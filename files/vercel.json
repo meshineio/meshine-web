@@ -3,7 +3,7 @@
   "installCommand": "cd .. && npm ci",
   "buildCommand": "cd .. && npm run files:build -- --outDir dist",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",
