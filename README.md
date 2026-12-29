@@ -33,7 +33,7 @@ flowchart LR
 ```
 
 The routed path uses WebTransport or Yamux over WebSocket. Direct connections use WebRTC, negotiated over the
-routed session with XConn's managed signaling (`io.xconn.peer.*` in the machine's realm).
+routed session with XConn's managed signaling (`io.xconn.peer.edge.*` in the machine's realm).
 The routed session stays open throughout:
 
 - New operations use the direct session while there is one, and the routed one otherwise:
