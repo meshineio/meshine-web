@@ -5,6 +5,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+import { preloadWasmPlugin } from '../vite.config'
+
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 // Dev only: serve the runtime config and the service worker that nginx and the build serve.
@@ -34,7 +36,7 @@ function devPlugin(env: Record<string, string>): Plugin {
 export default defineConfig(({ mode }) => ({
   root: here('.'),
   envDir: here('..'),
-  plugins: [vue(), devPlugin(loadEnv(mode, here('..'), ''))],
+  plugins: [vue(), devPlugin(loadEnv(mode, here('..'), '')), preloadWasmPlugin()],
   // Served on port 5174 so it runs beside the web app (5173).
   server: { port: 5174 },
   // Its own dependency cache: the default is the repo's node_modules/.vite, the web app's, and

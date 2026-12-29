@@ -45,6 +45,26 @@ export function appConfigDevPlugin(env: Record<string, string>): Plugin {
   }
 }
 
+// Downloads XConn's WASM along with the page: no connection starts without it, and the browser
+// would otherwise only find it once the scripts run.
+export function preloadWasmPlugin(): Plugin {
+  return {
+    name: 'preload-wasm',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, { bundle }) =>
+        Object.keys(bundle ?? {})
+          .filter((file) => file.endsWith('.wasm'))
+          .map((file) => ({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'fetch', type: 'application/wasm', crossorigin: true, href: `/${file}` },
+            injectTo: 'head' as const,
+          })),
+    },
+  }
+}
+
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 // The web app's apps on sites of their own, files.deskconn.com (files/), terminal.deskconn.com
@@ -61,6 +81,7 @@ export function siteConfig(app: 'files' | 'terminal' | 'review', port: number) {
       vue(),
       appConfigDevPlugin(loadEnv(mode, here('.'), '')),
       serviceWorkerDevPlugin(`/@fs${here('src/sw-download.ts')}`),
+      preloadWasmPlugin(),
     ],
     server: { port },
     // Its own dependency cache, as the share site's: see share/vite.config.ts.
@@ -94,6 +115,7 @@ export default defineConfig(({ mode }) => {
       vueDevTools(),
       appConfigDevPlugin(env),
       serviceWorkerDevPlugin(),
+      preloadWasmPlugin(),
     ],
     optimizeDeps: {
       exclude: ['@xconnio/xconn'],
