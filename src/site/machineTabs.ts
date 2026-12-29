@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
+import { useSessionCacheStore } from '@/stores/sessionCache'
 
 export interface MachineTab {
   id: number
@@ -31,6 +32,9 @@ export function useMachineTabs<T extends object>(
   const openRealm = computed(() => (route.name === 'desktop-launcher' ? String(route.params.realm) : null))
   const activeTab = computed(() => tabs.value.find((t) => t.id === activeId.value))
   const isShown = (tab: MachineTab) => !!openRealm.value && tab.id === activeId.value
+
+  // Connects while the tab's code still loads. It acquires the same session, and shows any failure.
+  if (openRealm.value) useSessionCacheStore().acquire(openRealm.value).catch(() => {})
 
   function showTab(tab: MachineTab) {
     activeId.value = tab.id

@@ -102,6 +102,9 @@ watch(activeRealm, (realm) => {
 
 useAccountSession(router)
 
+// Connects while the desktop's code still loads. It acquires the same session, and shows any failure.
+if (activeRealm.value) sessionCacheStore.acquire(activeRealm.value).catch(() => {})
+
 onMounted(() => {
   window.addEventListener('beforeunload', handleBeforeUnload)
 })
