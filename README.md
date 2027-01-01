@@ -83,31 +83,28 @@ Use `npx eslint .` for a read-only lint check. `npm run lint` applies fixes.
 See [testing](docs/testing.md) for browser transport and backend interoperability
 tests, and [deployment](docs/deployment.md) for Docker and runtime configuration.
 
-## Resource Monitor pilot
+## Runtime apps
 
-Use a trusted test desktop. The build flag grants the enabled manifest named
-`runtime-system` read-only access to process counts and up to 20 process names,
-PIDs and memory sizes while the built-in Resource Monitor is enabled. Other
-manifests use the existing renderer.
+The build flag opens manifests that declare `uses` in the shared runtime.
+Other manifests use the existing renderer. Each runtime app requires one
+enabled app that provides its services. The client has no code for either
+app. It asks for permission, naming whether the app can only read or also
+make changes, and checks the desktop's current app list before every read
+and write. Backgrounding or closing the screen ends the approval.
 
-Create a directory containing this `app.yaml` and a `main.yaml` made by putting
-`id: main` on its own line before the contents of
-[system.yaml](https://github.com/meshineio/meshine-app-runtime/blob/c5617746f4db8a3434ee4a1901ab5047e774aa72/examples/runtime/system.yaml).
+To try it, enable Audio Volume on a desktop running
+[Remote Control](https://github.com/xconnio/remotecontrol-app), then register
+its `manifests/volume` directory as an owner or admin.
 
-```yaml
-app: {id: runtime-system, name: Resource Monitor Pilot}
-api: {key_exchange: com.deskconn.key.exchange}
-entry_screen: main
-screens: [main.yaml]
-uses: {system: io.meshine.system/1}
+```sh
+desk app register <machine> manifests/volume
 ```
 
-Run `desk app register <machine> <directory>` as an owner or admin and open
-**Resource Monitor Pilot** in the client. Remove it with
-`desk app unregister <machine> runtime-system`.
+Open **Volume Control** in the client. Remove it with
+`desk app unregister <machine> runtime-volume`.
 Close and reopen the panel after replacing its registered manifest.
 
-Build the pilot with Rust and wasm-bindgen CLI matching the pinned crate.
+Build the runtime with Rust and wasm-bindgen CLI matching the pinned crate.
 
 ```sh
 npm ci
@@ -116,7 +113,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 VITE_MESHINE_RUNTIME=true npm run dev
 ```
 
-The production deployment enables this pilot. Use the same flag with `npm run build` locally. Both commands build the
+The production deployment enables the runtime. Use the same flag with `npm run build` locally. Both commands build the
 pinned runtime automatically. Run `npm run runtime:build` before running
 `CHROMIUM_BIN=/path/to/chromium npm run runtime:test` to test the panel with
 mock desktop calls. Remove the generated `public/meshine-runtime` directory to
