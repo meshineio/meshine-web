@@ -19,9 +19,27 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Vercel builds remotely with the project's own env vars and vercel.json; this only uploads.
-      - name: Deploy
-        run: npx --yes vercel@69 deploy --prod --yes --token "$VERCEL_TOKEN"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Install WebAssembly tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          rustup target add wasm32-unknown-unknown
+          name=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl
+          curl -fsSL --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$name.tar.gz" -o "$name.tar.gz"
+          echo "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  $name.tar.gz" | sha256sum -c -
+          tar -xzf "$name.tar.gz" "$name/wasm-bindgen"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      - name: Build and deploy the production site
+        run: |
+          npx --yes vercel@69 pull --yes --environment=production --token "$VERCEL_TOKEN"
+          VITE_MESHINE_RUNTIME=true npx --yes vercel@69 build --prod --token "$VERCEL_TOKEN"
+          test -s .vercel/output/static/meshine-runtime/meshine_runtime_bg.wasm
+          test -s .vercel/output/static/meshine-runtime/meshine_runtime.js
+          npx --yes vercel@69 deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

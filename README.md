@@ -116,7 +116,7 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 VITE_MESHINE_RUNTIME=true npm run dev
 ```
 
-Use the same flag with `npm run build` for production. Both commands build the
+The production deployment enables this pilot. Use the same flag with `npm run build` locally. Both commands build the
 pinned runtime automatically. Run `npm run runtime:build` before running
 `CHROMIUM_BIN=/path/to/chromium npm run runtime:test` to test the panel with
 mock desktop calls. Remove the generated `public/meshine-runtime` directory to
