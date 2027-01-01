@@ -1,11 +1,14 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
+import type { Session } from '@/services/xconn'
 import { useSessionCacheStore } from '@/stores/sessionCache'
-import { formatDesktopError } from '@/utils/desktopError'
-import { encryptedCall } from '@/utils/encryptedCall'
+import { formatDesktopError, isNoSuchProcedureException } from '@/utils/desktopError'
+import { encryptedCall, withKeys } from '@/utils/encryptedCall'
+import { decryptPayload } from '@/utils/encryption'
 
 const PROCEDURE_LIST = 'com.deskconn.capabilities.list'
+const PROCEDURE_WATCH = 'com.deskconn.capabilities.watch'
 const PROCEDURE_SET = 'com.deskconn.admin.capabilities.set'
 
 /** One app the machine's owner/admin can turn on or off (deskconnd's capabilities.list). */
@@ -48,6 +51,36 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
     }
   }
 
+  const followed = new WeakSet<Session>()
+
+  /** Keeps realm's list current until session ends, as apps are added, removed, enabled or
+   * disabled. */
+  async function follow(realm: string, session: Session) {
+    if (followed.has(session)) return
+    followed.add(session)
+    let answered = false
+    while (session.isConnected()) {
+      try {
+        await withKeys(session, async ({ session: pinned, keys }) => {
+          const call = await pinned.callProgress(PROCEDURE_WATCH)
+          call.registerProgress((result) => {
+            if (!session.isConnected()) return
+            const list = decryptPayload(result.args?.[0] as Uint8Array, keys.decryptKey)
+            byRealm.value[realm] = JSON.parse(new TextDecoder().decode(list)) ?? []
+            answered = true
+          })
+          await call.finalResultPromise
+        })
+      } catch (err) {
+        // Older deskconnd can't be watched. One that answered before is only restarting.
+        if (!answered && isNoSuchProcedureException(err)) break
+      }
+      // deskconnd ends each watch after a while, and losing the path to it does too.
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+    }
+    followed.delete(session)
+  }
+
   /** Enables or disables an app; throws a readable message (e.g. not an owner/admin). */
   async function set(realm: string, id: string, enabled: boolean) {
     const session = await sessionCacheStore.acquire(realm)
@@ -81,5 +114,5 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
     return byRealm.value[realm]?.find((c) => c.id === id)?.key_exchange
   }
 
-  return { byRealm, fetch, set, isEnabled, isListed, keyExchange }
+  return { byRealm, fetch, follow, set, isEnabled, isListed, keyExchange }
 })
