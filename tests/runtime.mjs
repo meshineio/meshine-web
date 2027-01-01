@@ -24,14 +24,16 @@ try {
     body: 'export const encryptedCall = (...args) => window.read(...args)',
   }))
   // Leave the first WASM request pending to exercise the loading timeout.
-  let stalled
-  await page.route('**/meshine_runtime_bg.wasm', route => { stalled = route }, { times: 1 })
+  let downloads = 0
+  await page.route('**/meshine_runtime_bg.wasm', route => {
+    if (++downloads > 1) return route.continue()
+  })
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/empty.html`)
   await page.evaluate(() => import('/tests/runtime.ts'))
   await page.getByText('Could not load Resource Monitor.').waitFor({ timeout: 15000 })
-  await stalled.abort()
   await page.getByText('Retry').click()
   await page.getByText('Processes: 7').waitFor()
+  assert.equal(downloads, 2)
   await page.getByText('Clicks: 0').click()
   await page.getByText('Clicks: 1').waitFor()
   await page.evaluate(() => { window.registered = false })
