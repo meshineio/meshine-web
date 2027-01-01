@@ -9,6 +9,8 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
+    "runtime:build": "sh scripts/build-runtime.sh",
+    "runtime:test": "node tests/runtime.mjs",
     "dev": "vite",
     "build": "npm run type-check && vite build",
     "preview": "vite preview",
@@ -33,7 +35,7 @@
     "@noble/curves": "^2.4.0",
     "@noble/ed25519": "^3.2.0",
     "@popperjs/core": "^2.11.8",
-    "@xconnio/app-engine": "github:xconnio/deskconn-app-engine",
+    "@xconnio/app-engine": "https://codeload.github.com/meshineio/meshine-app-runtime/tar.gz/6ddab6161f32e26c55f62f52f8827d70e20ff8f6",
     "@xconnio/xconn": "^0.13.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-search": "^0.16.0",

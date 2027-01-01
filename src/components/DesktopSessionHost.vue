@@ -26,6 +26,7 @@ import ScreenshotPanel from '@/components/ScreenshotPanel.vue'
 import FloatingWindow from '@/components/FloatingWindow.vue'
 import AppDock from '@/components/AppDock.vue'
 import ManifestAppPanel from '@/components/ManifestAppPanel.vue'
+import RuntimeMonitor from '@/components/RuntimeMonitor.vue'
 import DownloadToast from '@/components/DownloadToast.vue'
 import { getFilePreviewType, type FilePreviewType } from '@/utils/fileTypes'
 import type { ShellExec } from '@/services/shellStream'
@@ -559,7 +560,7 @@ const dockApps = computed(() => {
     : a.id === 'screenshot'
       ? capabilitiesStore.isListed(props.realm, a.id)
       : capabilitiesStore.isEnabled(props.realm, a.id))
-  // Manifest apps the machine has enabled, rendered by ManifestAppPanel.
+  // Manifest apps the machine has enabled.
   for (const c of capabilitiesStore.byRealm[props.realm] ?? []) {
     if (c.manifest && c.enabled) {
       list.push({ id: `manifest:${c.id}`, label: c.name, icon: 'bi-grid', iconColor: '#ffffff', iconBg: '#16a34a' })
@@ -598,6 +599,7 @@ const appComponents: Record<string, Component> = {
 }
 
 function appComponent(appId: string): Component | undefined {
+  if (import.meta.env.VITE_MESHINE_RUNTIME === 'true' && appId === 'manifest:runtime-system') return RuntimeMonitor
   return appId.startsWith('manifest:') ? ManifestAppPanel : appComponents[appId]
 }
 
