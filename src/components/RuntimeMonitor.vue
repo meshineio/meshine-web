@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import {
-  loadMeshineApp, resourceMonitorGrant, RuntimeTree, sendRuntime, subscribeResourceMonitor, type RuntimeInput, type RuntimeNode,
-} from '@xconnio/app-engine'
+import { RuntimeTree, type RuntimeInput, type RuntimeNode } from '@xconnio/app-engine'
+import { sendRuntime } from '@xconnio/app-engine/bindings/js'
+import { loadMeshineApp } from '@/services/runtimeManifest'
+import { resourceMonitorGrant, subscribeResourceMonitor } from '@/services/resourceMonitor'
 import { useCapabilitiesStore, type Capability } from '@/stores/capabilities'
 import { useSessionCacheStore } from '@/stores/sessionCache'
 import { encryptedCall } from '@/utils/encryptedCall'
@@ -61,7 +62,11 @@ watch([() => props.realm, allowed, retry], async ([realm, enabled], _, cleanup) 
   try {
     const url = new URL(import.meta.env.BASE_URL + 'meshine-runtime/meshine_runtime.js', document.baseURI).href
     const wasm = await bounded(import(/* @vite-ignore */ url))
-    await bounded(wasm.default())
+    // Abort the download itself so wasm-bindgen clears its shared initialization promise.
+    const request = new Request(new URL('meshine_runtime_bg.wasm', url), {
+      signal: AbortSignal.timeout(10000),
+    })
+    await wasm.default({ module_or_path: request })
     if (!active) return
     const runtime: Screen = new wasm.Session()
     screen = runtime

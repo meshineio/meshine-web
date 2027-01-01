@@ -92,7 +92,7 @@ manifests use the existing renderer.
 
 Create a directory containing this `app.yaml` and a `main.yaml` made by putting
 `id: main` on its own line before the contents of
-[system.yaml](https://github.com/meshineio/meshine-app-runtime/blob/6ddab6161f32e26c55f62f52f8827d70e20ff8f6/runtime/examples/system.yaml).
+[system.yaml](https://github.com/meshineio/meshine-app-runtime/blob/c5617746f4db8a3434ee4a1901ab5047e774aa72/examples/runtime/system.yaml).
 
 ```yaml
 app: {id: runtime-system, name: Resource Monitor Pilot}
