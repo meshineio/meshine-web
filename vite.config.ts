@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv } from 'vite'
@@ -108,6 +109,9 @@ export function siteConfig(app: 'files' | 'terminal' | 'review', port: number) {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  if (env.VITE_MESHINE_RUNTIME === 'true') {
+    execFileSync('sh', ['scripts/build-runtime.sh'], { stdio: 'inherit' })
+  }
 
   return {
     plugins: [

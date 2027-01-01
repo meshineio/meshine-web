@@ -82,3 +82,42 @@ npm run preview
 Use `npx eslint .` for a read-only lint check. `npm run lint` applies fixes.
 See [testing](docs/testing.md) for browser transport and backend interoperability
 tests, and [deployment](docs/deployment.md) for Docker and runtime configuration.
+
+## Resource Monitor pilot
+
+Use a trusted test desktop. The build flag grants the enabled manifest named
+`runtime-system` read-only access to process counts and up to 20 process names,
+PIDs and memory sizes while the built-in Resource Monitor is enabled. Other
+manifests use the existing renderer.
+
+Create a directory containing this `app.yaml` and a `main.yaml` made by putting
+`id: main` on its own line before the contents of
+[system.yaml](https://github.com/meshineio/meshine-app-runtime/blob/6ddab6161f32e26c55f62f52f8827d70e20ff8f6/runtime/examples/system.yaml).
+
+```yaml
+app: {id: runtime-system, name: Resource Monitor Pilot}
+api: {key_exchange: com.deskconn.key.exchange}
+entry_screen: main
+screens: [main.yaml]
+uses: {system: io.meshine.system/1}
+```
+
+Run `desk app register <machine> <directory>` as an owner or admin and open
+**Resource Monitor Pilot** in the client. Remove it with
+`desk app unregister <machine> runtime-system`.
+Close and reopen the panel after replacing its registered manifest.
+
+Build the pilot with Rust and wasm-bindgen CLI matching the pinned crate.
+
+```sh
+npm ci
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+VITE_MESHINE_RUNTIME=true npm run dev
+```
+
+Use the same flag with `npm run build` for production. Both commands build the
+pinned runtime automatically. Run `npm run runtime:build` before running
+`CHROMIUM_BIN=/path/to/chromium npm run runtime:test` to test the panel with
+mock desktop calls. Remove the generated `public/meshine-runtime` directory to
+exclude the assets from subsequent builds.
