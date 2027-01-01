@@ -87,12 +87,12 @@ tests, and [deployment](docs/deployment.md) for Docker and runtime configuration
 
 Use a trusted test desktop. The build flag grants the enabled manifest named
 `runtime-system` read-only access to process counts and up to 20 process names,
-PIDs and memory sizes while the built-in Resource Monitor is enabled. Other
-manifests use the existing renderer.
+PIDs and memory sizes while the built-in Resource Monitor is enabled. Other `runtime-`
+manifests open the property pilot. All other IDs use the existing renderer.
 
 Create a directory containing this `app.yaml` and a `main.yaml` made by putting
 `id: main` on its own line before the contents of
-[system.yaml](https://github.com/meshineio/meshine-app-runtime/blob/c5617746f4db8a3434ee4a1901ab5047e774aa72/examples/runtime/system.yaml).
+[system.yaml](https://github.com/meshineio/meshine-app-runtime/blob/e6180b222a055a23ce5a45d067b7000e75fc8946/examples/runtime/system.yaml).
 
 ```yaml
 app: {id: runtime-system, name: Resource Monitor Pilot}
@@ -121,3 +121,17 @@ pinned runtime automatically. Run `npm run runtime:build` before running
 `CHROMIUM_BIN=/path/to/chromium npm run runtime:test` to test the panel with
 mock desktop calls. Remove the generated `public/meshine-runtime` directory to
 exclude the assets from subsequent builds.
+
+## Writable property pilot
+
+With the runtime flag enabled, install a screen from Remote Control's
+`manifests` directory. Use a trusted desktop. Each screen declares one
+required capability. The client asks for permission to read
+and change that capability while the screen is open. The client loads
+the encrypted service catalog, polls every two seconds and checks the
+current capability list before every read and write. Backgrounding or
+closing the screen ends the approval. Reopen it to approve again.
+
+The client has no provider-specific code. The shared runtime finds the
+provider from the desktop's capability list, so another app's provider
+works without a client change.

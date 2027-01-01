@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { RuntimeTree, type RuntimeInput, type RuntimeNode } from '@xconnio/app-engine'
 import { sendRuntime } from '@xconnio/app-engine/bindings/js'
+import { bounded, openRuntime, type Screen } from '@/services/openRuntime'
 import { loadMeshineApp } from '@/services/runtimeManifest'
 import { resourceMonitorGrant, subscribeResourceMonitor } from '@/services/resourceMonitor'
 import { useCapabilitiesStore, type Capability } from '@/stores/capabilities'
@@ -21,16 +22,6 @@ let dispatch: ((command: RuntimeInput) => void) | undefined
 function enabledFor(apps: Capability[]) {
   return apps.some(a => a.id === 'runtime-system' && a.manifest && a.enabled) &&
     apps.some(a => a.id === 'resource-monitor' && a.enabled)
-}
-
-type Screen = { send(input: string): string; free(): void }
-
-function bounded<T>(request: Promise<T>) {
-  let timer: ReturnType<typeof setTimeout>
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Desktop timed out')), 10000)
-  })
-  return Promise.race([request, timeout]).finally(() => clearTimeout(timer))
 }
 
 watch([() => props.realm, allowed, retry], async ([realm, enabled], _, cleanup) => {
@@ -60,15 +51,11 @@ watch([() => props.realm, allowed, retry], async ([realm, enabled], _, cleanup) 
     return session
   }
   try {
-    const url = new URL(import.meta.env.BASE_URL + 'meshine-runtime/meshine_runtime.js', document.baseURI).href
-    const wasm = await bounded(import(/* @vite-ignore */ url))
-    // Abort the download itself so wasm-bindgen clears its shared initialization promise.
-    const request = new Request(new URL('meshine_runtime_bg.wasm', url), {
-      signal: AbortSignal.timeout(10000),
-    })
-    await wasm.default({ module_or_path: request })
-    if (!active) return
-    const runtime: Screen = new wasm.Session()
+    const runtime = await openRuntime()
+    if (!active) {
+      runtime.free()
+      return
+    }
     screen = runtime
     await loadMeshineApp({
       async call(procedure, args) {
