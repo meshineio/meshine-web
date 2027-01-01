@@ -282,6 +282,7 @@ async function connectSession(): Promise<boolean> {
     }
 
     await fetched
+    void capabilitiesStore.follow(props.realm, session)
     reopenSavedWindows(session)
 
     session.onDisconnect(async () => {
