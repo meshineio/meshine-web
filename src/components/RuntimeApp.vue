@@ -50,7 +50,7 @@ watch([() => props.realm, () => props.appId, visible, retry], ([realm, id, shown
       <button class="btn btn-primary" @click="retry++">Retry</button>
     </div>
     <div v-else-if="state.status === 'consent'">
-      <p>Allow {{ appId }} to read and change {{ state.capability }} on {{ realm }} while this screen is open?</p>
+      <p>Allow {{ appId }} to {{ state.writable ? 'read and change' : 'read' }} {{ state.capability }} on {{ realm }} while this screen is open?</p>
       <button class="btn btn-primary" @click="state.allow">Allow once</button>
     </div>
     <RuntimeTree v-else-if="state.status === 'ready'" :tree="state.tree" @command="state.send" />

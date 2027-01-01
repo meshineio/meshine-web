@@ -26,8 +26,7 @@ import ScreenshotPanel from '@/components/ScreenshotPanel.vue'
 import FloatingWindow from '@/components/FloatingWindow.vue'
 import AppDock from '@/components/AppDock.vue'
 import ManifestAppPanel from '@/components/ManifestAppPanel.vue'
-import RuntimeProperties from '@/components/RuntimeProperties.vue'
-import RuntimeMonitor from '@/components/RuntimeMonitor.vue'
+import RuntimeApp from '@/components/RuntimeApp.vue'
 import DownloadToast from '@/components/DownloadToast.vue'
 import { getFilePreviewType, type FilePreviewType } from '@/utils/fileTypes'
 import type { ShellExec } from '@/services/shellStream'
@@ -600,9 +599,9 @@ const appComponents: Record<string, Component> = {
 }
 
 function appComponent(appId: string): Component | undefined {
-  if (import.meta.env.VITE_MESHINE_RUNTIME === 'true' && appId === 'manifest:runtime-system') return RuntimeMonitor
-  if (import.meta.env.VITE_MESHINE_RUNTIME === 'true' && appId.startsWith('manifest:runtime-')) return RuntimeProperties
-  return appId.startsWith('manifest:') ? ManifestAppPanel : appComponents[appId]
+  if (!appId.startsWith('manifest:')) return appComponents[appId]
+  const app = capabilitiesStore.byRealm[props.realm]?.find((c) => `manifest:${c.id}` === appId)
+  return import.meta.env.VITE_MESHINE_RUNTIME === 'true' && app?.uses ? RuntimeApp : ManifestAppPanel
 }
 
 // Files in its dark mode, and what it opens a file in.

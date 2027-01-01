@@ -19,6 +19,8 @@ export interface Capability {
   key_exchange?: string
   /** A manifest app: its UI is YAML the client renders (see ManifestAppPanel). */
   manifest?: boolean
+  /** The services a manifest app's screens use. Such an app needs the shared runtime. */
+  uses?: Record<string, string>
 }
 
 export const useCapabilitiesStore = defineStore('capabilities', () => {
