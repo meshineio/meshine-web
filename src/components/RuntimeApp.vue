@@ -49,6 +49,7 @@ watch([() => props.realm, () => props.appId, visible, retry], ([realm, id, shown
       <p>Connection lost or access denied.</p>
       <button class="btn btn-primary" @click="retry++">Retry</button>
     </div>
+    <p v-else-if="state.status === 'outdated'">This app needs updating.</p>
     <div v-else-if="state.status === 'consent'">
       <p>Allow {{ appId }} to {{ state.permission }} on {{ realm }} while this screen is open?</p>
       <button class="btn btn-primary" @click="state.allow">Allow once</button>

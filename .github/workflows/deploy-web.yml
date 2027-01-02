@@ -36,7 +36,7 @@ jobs:
       - name: Build and deploy the production site
         run: |
           npx --yes vercel@69 pull --yes --environment=production --token "$VERCEL_TOKEN"
-          VITE_MESHINE_RUNTIME=true npx --yes vercel@69 build --prod --token "$VERCEL_TOKEN"
+          npx --yes vercel@69 build --prod --token "$VERCEL_TOKEN"
           test -s .vercel/output/static/meshine-runtime/meshine_runtime_bg.wasm
           test -s .vercel/output/static/meshine-runtime/meshine_runtime.js
           npx --yes vercel@69 deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN"

@@ -85,36 +85,29 @@ tests, and [deployment](docs/deployment.md) for Docker and runtime configuration
 
 ## Runtime apps
 
-The build flag opens manifests that declare `uses` in the shared runtime.
-Other manifests use the existing renderer. Each runtime app requires one
-enabled app that provides its services. The client has no code for either
-app. It asks for permission, naming whether the app can only read or also
-make changes, and checks the desktop's current app list before every read
-and write. Backgrounding or closing the screen ends the approval.
+Apps registered as YAML manifests open in the shared
+[app runtime](https://github.com/meshineio/meshine-app-runtime). The client has no code for
+any of them. It asks for permission, naming what the app can read and change, and checks the
+desktop's current app list before every read and write. Closing the window or leaving the
+browser tab ends the approval.
 
-To try it, enable Audio Volume on a desktop running
-[Remote Control](https://github.com/xconnio/remotecontrol-app), then register
-its `manifests/volume` directory as an owner or admin.
+To try it, register the [widget gallery](https://github.com/meshineio/meshine-app-runtime/tree/main/examples/gallery)
+as an owner or admin, or `examples/remote-control` on a desktop running
+[Remote Control](https://github.com/xconnio/remotecontrol-app).
 
 ```sh
-desk app register <machine> manifests/volume
+desk app register <machine> examples/gallery
 ```
 
-Open **Volume Control** in the client. Remove it with
-`desk app unregister <machine> runtime-volume`.
 Close and reopen the panel after replacing its registered manifest.
 
-Build the runtime with Rust and wasm-bindgen CLI matching the pinned crate.
+`npm run dev` and `npm run build` compile the pinned runtime, which needs Rust and the
+matching wasm-bindgen CLI.
 
 ```sh
-npm ci
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-VITE_MESHINE_RUNTIME=true npm run dev
 ```
 
-The production deployment enables the runtime. Use the same flag with `npm run build` locally. Both commands build the
-pinned runtime automatically. Run `npm run runtime:build` before running
-`CHROMIUM_BIN=/path/to/chromium npm run runtime:test` to test the panel with
-mock desktop calls. Remove the generated `public/meshine-runtime` directory to
-exclude the assets from subsequent builds.
+Run `CHROMIUM_BIN=/path/to/chromium npm run runtime:test` to test the panel with mock desktop
+calls.

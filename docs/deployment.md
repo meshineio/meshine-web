@@ -59,6 +59,8 @@ npm ci
 npm run build
 ```
 
+The build needs Rust and wasm-bindgen for [runtime apps](../README.md#runtime-apps).
+
 Serve the generated `dist/` files over HTTPS, with history fallback to
 `index.html` for application routes. Serve `config.js` with
 `window.__APP_CONFIG__` if using runtime overrides, and make the emitted WASM
@@ -90,4 +92,4 @@ runs; override its image explicitly when testing your own build.
 
 The supplied nginx configuration is designed for the DeskConn deployment's
 route layout. For another domain or reverse proxy, ensure application routes,
-assets, `config.js`, and `/sw-download.js` are forwarded correctly.
+assets, `config.js`, `/sw-download.js`, and `/meshine-runtime/` are forwarded correctly.

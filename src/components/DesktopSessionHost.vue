@@ -25,7 +25,7 @@ import TextEditor from '@/components/TextEditor.vue'
 import ScreenshotPanel from '@/components/ScreenshotPanel.vue'
 import FloatingWindow from '@/components/FloatingWindow.vue'
 import AppDock from '@/components/AppDock.vue'
-import ManifestAppPanel from '@/components/ManifestAppPanel.vue'
+import RuntimeApp from '@/components/RuntimeApp.vue'
 import DownloadToast from '@/components/DownloadToast.vue'
 import { getFilePreviewType, type FilePreviewType } from '@/utils/fileTypes'
 import type { ShellExec } from '@/services/shellStream'
@@ -599,7 +599,7 @@ const appComponents: Record<string, Component> = {
 }
 
 function appComponent(appId: string): Component | undefined {
-  return appId.startsWith('manifest:') ? ManifestAppPanel : appComponents[appId]
+  return appId.startsWith('manifest:') ? RuntimeApp : appComponents[appId]
 }
 
 // Files in its dark mode, and what it opens a file in.

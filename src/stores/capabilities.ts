@@ -20,7 +20,7 @@ export interface Capability {
   requires: string[]
   /** The procedure to exchange keys with before calling the app's procedures. */
   key_exchange?: string
-  /** A manifest app: its UI is YAML the client renders (see ManifestAppPanel). */
+  /** A manifest app: its UI is YAML the client renders (see RuntimeApp). */
   manifest?: boolean
 }
 
