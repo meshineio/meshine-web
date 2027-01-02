@@ -35,7 +35,7 @@
     "@noble/curves": "^2.4.0",
     "@noble/ed25519": "^3.2.0",
     "@popperjs/core": "^2.11.8",
-    "@xconnio/app-engine": "https://codeload.github.com/meshineio/meshine-app-runtime/tar.gz/7be5e4402ecfc3ea014e343aac014629bd7acf0c",
+    "@xconnio/app-engine": "https://codeload.github.com/meshineio/meshine-app-runtime/tar.gz/984baa41846ccb0f08c75ef4952426001f5a1448",
     "@xconnio/xconn": "^0.13.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-search": "^0.16.0",
