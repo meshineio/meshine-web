@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { RuntimeTree } from '@xconnio/app-engine'
 import { openPropertyApp, type PropertyAppState, type PropertyHost } from '@xconnio/app-engine/bindings/js'
 import { bounded, openRuntime } from '@/services/openRuntime'
 import { useSessionCacheStore } from '@/stores/sessionCache'
 import { encryptedCall } from '@/utils/encryptedCall'
 
-const props = defineProps<{ realm: string; appId: string }>()
+const props = defineProps<{ realm: string; appId: string; shown: boolean }>()
 const sessions = useSessionCacheStore()
 const state = shallowRef<PropertyAppState>({ status: 'loading' })
 const retry = ref(0)
-const visible = ref(!document.hidden)
+const pageVisible = ref(!document.hidden)
+// An app that needs no approval keeps running, and its state, while hidden.
+const needsApproval = ref(false)
+const paused = computed(() => needsApproval.value && !(props.shown && pageVisible.value))
 
 function visibility() {
-  visible.value = !document.hidden
+  pageVisible.value = !document.hidden
 }
 document.addEventListener('visibilitychange', visibility)
 onUnmounted(() => document.removeEventListener('visibilitychange', visibility))
@@ -34,18 +37,22 @@ function connect(realm: string, appId: string): PropertyHost {
 }
 
 // Hiding or leaving the screen ends the approval.
-watch([() => props.realm, () => props.appId, visible, retry], ([realm, id, shown], _, cleanup) => {
+watch([() => props.realm, () => props.appId, paused, retry], ([realm, id, hidden], _, cleanup) => {
   state.value = { status: 'loading' }
-  if (!shown) return
+  if (hidden) return
   cleanup(openPropertyApp({
-    id, open: openRuntime, host: connect(realm, id), onState: next => { state.value = next },
+    id, open: openRuntime, host: connect(realm, id), onState: next => {
+      state.value = next
+      if (next.status === 'consent') needsApproval.value = true
+    },
   }))
 }, { immediate: true, flush: 'sync' })
 </script>
 
 <template>
   <div class="h-100 overflow-auto p-3">
-    <div v-if="state.status === 'failed'">
+    <p v-if="paused">Paused while hidden.</p>
+    <div v-else-if="state.status === 'failed'">
       <p>Connection lost or access denied.</p>
       <button class="btn btn-primary" @click="retry++">Retry</button>
     </div>
