@@ -88,8 +88,8 @@ tests, and [deployment](docs/deployment.md) for Docker and runtime configuration
 Apps registered as YAML manifests open in the shared
 [app runtime](https://github.com/meshineio/meshine-app-runtime). The client has no code for
 any of them. It asks for permission, naming what the app can read and change, and checks the
-desktop's current app list before every read and write. Closing the window or leaving the
-browser tab ends the approval.
+desktop's current app list before every read and write. Closing or minimizing the window,
+or leaving the desktop or browser tab, ends the approval.
 
 To try it, register the [widget gallery](https://github.com/meshineio/meshine-app-runtime/tree/main/examples/gallery)
 as an owner or admin, or `examples/remote-control` on a desktop running

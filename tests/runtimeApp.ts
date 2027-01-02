@@ -1,12 +1,13 @@
-import { createApp, reactive } from 'vue'
+import { createApp, h, reactive } from 'vue'
 import RuntimeApp from '../src/components/RuntimeApp.vue'
 
 const exchange = 'org.example.lighting.key.exchange'
 const appId = 'runtime-light'
 const capability = 'lighting'
 const route = 'org.example.lighting.light.property'
+const local = location.search === '?local'
 const apps = reactive([
-  { id: appId, enabled: true, manifest: true, requires: [capability], key_exchange: 'com.untrusted.key.exchange' },
+  { id: appId, enabled: true, manifest: true, requires: local ? [] : [capability], key_exchange: 'com.untrusted.key.exchange' },
   { id: capability, enabled: true, key_exchange: exchange },
 ])
 const provider = {
@@ -19,12 +20,20 @@ const status = {
   service: { id: 'light/1', properties: { rooms: { type: 'list' } } },
   snapshot: 'org.example.lighting.status.snapshot',
 }
+const view = reactive({ shown: true })
 const state = { epoch: 'a', value: 35, revision: 1 }
 Object.assign(window, {
+  view,
   capabilities: { byRealm: { test: apps } },
   session: {
     async call(procedure: string, args: string[]) {
       if (procedure !== 'com.deskconn.manifest.get' || args[0] !== appId) throw Error()
+      if (local) return { args: [{
+        app: { id: appId }, uses: {}, entry_screen: 'main',
+        screens: { main: { id: 'main', state: { count: 0 }, body: {
+          type: 'button', id: 'add', text: 'Count: {{ count }}', on: { click: 'count += 1' },
+        } } },
+      }] }
       return { args: [{
         app: { id: appId }, uses: { lamp: 'light/1' }, entry_screen: 'main',
         screens: { main: { id: 'main', body: window.location.search ? {
@@ -53,4 +62,4 @@ Object.assign(window, {
     return state
   },
 })
-createApp(RuntimeApp, { realm: 'test', appId }).mount(document.body)
+createApp({ render: () => h(RuntimeApp, { realm: 'test', appId, shown: view.shown }) }).mount(document.body)

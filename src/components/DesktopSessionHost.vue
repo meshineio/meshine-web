@@ -613,9 +613,11 @@ function windowVars(appId: string) {
   if (isDarkFiles(appId)) return { '--fwin-dark-bar': 'var(--ui-bg)' }
 }
 
-function windowProps(win: { id: string; appId: string; props: Record<string, unknown> }) {
+function windowProps(win: { id: string; appId: string; minimized: boolean; props: Record<string, unknown> }) {
   const focused = focusedId.value === win.id
-  if (win.appId.startsWith('manifest:')) return { realm: props.realm, appId: win.appId.slice('manifest:'.length) }
+  if (win.appId.startsWith('manifest:')) {
+    return { realm: props.realm, appId: win.appId.slice('manifest:'.length), shown: props.active && !win.minimized }
+  }
   switch (win.appId) {
     case 'files':
       return {
