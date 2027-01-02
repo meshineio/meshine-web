@@ -22,6 +22,9 @@ export interface Capability {
   key_exchange?: string
   /** A manifest app: its UI is YAML the client renders (see RuntimeApp). */
   manifest?: boolean
+  /** A manifest app's icon: a shared icon's name, the path of its own PNG file, or an https URL,
+   * which the site's security policy blocks. */
+  icon?: string
 }
 
 export const useCapabilitiesStore = defineStore('capabilities', () => {

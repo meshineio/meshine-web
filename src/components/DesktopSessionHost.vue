@@ -26,6 +26,7 @@ import ScreenshotPanel from '@/components/ScreenshotPanel.vue'
 import FloatingWindow from '@/components/FloatingWindow.vue'
 import AppDock from '@/components/AppDock.vue'
 import RuntimeApp from '@/components/RuntimeApp.vue'
+import { manifestIconFile } from '@/services/manifestIcon'
 import DownloadToast from '@/components/DownloadToast.vue'
 import { getFilePreviewType, type FilePreviewType } from '@/utils/fileTypes'
 import type { ShellExec } from '@/services/shellStream'
@@ -563,7 +564,9 @@ const dockApps = computed(() => {
   // Manifest apps the machine has enabled.
   for (const c of capabilitiesStore.byRealm[props.realm] ?? []) {
     if (c.manifest && c.enabled) {
-      list.push({ id: `manifest:${c.id}`, label: c.name, icon: 'bi-grid', iconColor: '#ffffff', iconBg: '#16a34a' })
+      const file = c.icon?.endsWith('.png') && !c.icon.includes('://')
+      const icon = file ? manifestIconFile(props.realm, c.id, c.icon!) : (c.icon ?? 'bi-grid')
+      list.push({ id: `manifest:${c.id}`, label: c.name, icon, iconColor: '#ffffff', iconBg: '#16a34a' })
     }
   }
   if (windows.value.some((w) => w.appId === 'image-viewer')) list.push(imageViewerApp)

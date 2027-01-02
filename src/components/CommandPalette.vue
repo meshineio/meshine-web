@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMachinesStore } from '@/stores/machines'
 import { useAccountPanelStore } from '@/stores/accountPanel'
 import { isMac, useCommandPaletteStore, type Command, type Shortcut } from '@/stores/commandPalette'
+import AppIcon from '@/components/AppIcon.vue'
 
 const store = useCommandPaletteStore()
 const authStore = useAuthStore()
@@ -243,7 +244,7 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown, true))
             @click="run(cmd)"
           >
             <span class="cp-icon" :style="cmd.iconBg ? { background: cmd.iconBg, color: '#fff' } : undefined">
-              <i class="bi" :class="cmd.icon"></i>
+              <AppIcon :icon="cmd.icon" />
             </span>
             <span class="cp-label">{{ cmd.label }}</span>
             <span v-if="query.trim()" class="cp-item-group">{{ cmd.group }}</span>

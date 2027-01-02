@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { floatingWindowToolbarKey, floatingWindowActionsKey, floatingWindowMenuKey, floatingWindowMobileKey } from '@/composables/floatingWindowToolbar'
+import AppIcon from '@/components/AppIcon.vue'
 
 const rootEl = ref<HTMLElement | null>(null)
 const toolbarHostEl = ref<HTMLElement | null>(null)
@@ -603,7 +604,7 @@ function startResize(e: PointerEvent, dir: string) {
         </button>
         <template v-if="!useToolbarTitlebar || mobile">
           <span class="fwin-icon" :style="{ color: iconColor, background: iconBg }">
-            <i class="bi" :class="icon"></i>
+            <AppIcon :icon="icon" />
           </span>
           <span class="fwin-title">{{ title }}</span>
         </template>

@@ -51,17 +51,19 @@ watch([() => props.realm, () => props.appId, paused, retry], ([realm, id, hidden
 
 <template>
   <div class="h-100 overflow-auto p-3">
-    <p v-if="paused">Paused while hidden.</p>
-    <div v-else-if="state.status === 'failed'">
-      <p>Connection lost or access denied.</p>
-      <button class="btn btn-primary" @click="retry++">Retry</button>
+    <div class="mx-auto" style="max-width: 640px">
+      <p v-if="paused">Paused while hidden.</p>
+      <div v-else-if="state.status === 'failed'">
+        <p>Connection lost or access denied.</p>
+        <button class="btn btn-primary" @click="retry++">Retry</button>
+      </div>
+      <p v-else-if="state.status === 'outdated'">This app needs updating.</p>
+      <div v-else-if="state.status === 'consent'">
+        <p>Allow {{ appId }} to {{ state.permission }} on {{ realm }} while this screen is open?</p>
+        <button class="btn btn-primary" @click="state.allow">Allow once</button>
+      </div>
+      <RuntimeTree v-else-if="state.status === 'ready'" :tree="state.tree" @command="state.send" />
+      <p v-else>Loading…</p>
     </div>
-    <p v-else-if="state.status === 'outdated'">This app needs updating.</p>
-    <div v-else-if="state.status === 'consent'">
-      <p>Allow {{ appId }} to {{ state.permission }} on {{ realm }} while this screen is open?</p>
-      <button class="btn btn-primary" @click="state.allow">Allow once</button>
-    </div>
-    <RuntimeTree v-else-if="state.status === 'ready'" :tree="state.tree" @command="state.send" />
-    <p v-else>Loading…</p>
   </div>
 </template>

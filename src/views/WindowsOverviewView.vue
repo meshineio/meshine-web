@@ -5,6 +5,7 @@ import { useDesktopSessionsStore } from '@/stores/desktopSessions'
 import { useWindowsOverviewStore } from '@/stores/windowsOverview'
 import OverviewGrid from '@/components/OverviewGrid.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import AppIcon from '@/components/AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -104,7 +105,7 @@ function setPreviewTarget(windowId: string, el: Element | null) {
 
     <template #badge="{ entry }">
       <div class="icon-badge" :style="{ color: entry.iconColor, background: entry.iconBg }">
-        <i class="bi" :class="entry.icon"></i>
+        <AppIcon :icon="entry.icon" />
       </div>
     </template>
 
