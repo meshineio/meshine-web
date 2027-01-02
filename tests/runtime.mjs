@@ -3,7 +3,6 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 if (!process.env.CHROMIUM_BIN) throw new Error('Set CHROMIUM_BIN to the Chromium executable')
-process.env.VITE_MESHINE_RUNTIME = 'true'
 const vite = await createServer({ server: { host: '127.0.0.1', port: 0, open: false } })
 let browser
 try {

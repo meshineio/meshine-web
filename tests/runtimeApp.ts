@@ -1,5 +1,5 @@
 import { createApp, reactive } from 'vue'
-import ManifestAppPanel from '../src/components/ManifestAppPanel.vue'
+import RuntimeApp from '../src/components/RuntimeApp.vue'
 
 const exchange = 'org.example.lighting.key.exchange'
 const appId = 'runtime-light'
@@ -53,4 +53,4 @@ Object.assign(window, {
     return state
   },
 })
-createApp(ManifestAppPanel, { realm: 'test', appId }).mount(document.body)
+createApp(RuntimeApp, { realm: 'test', appId }).mount(document.body)
