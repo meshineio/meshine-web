@@ -8,6 +8,7 @@ import { useAccountPanelStore } from '@/stores/accountPanel'
 import { useSessionCacheStore } from '@/stores/sessionCache'
 import { useSettingsStore } from '@/stores/settings'
 import { useMachinesStore } from '@/stores/machines'
+import AppIcon from '@/components/AppIcon.vue'
 
 export interface DockAppDef {
   id: string
@@ -488,7 +489,7 @@ onUnmounted(() => {
             @mouseenter="showTooltip(app.id)"
             @mouseleave="hideTooltip"
           >
-            <i class="bi" :class="app.icon"></i>
+            <AppIcon :icon="app.icon" />
           </button>
           <span v-if="dotCount(app.id) > 0" class="dock-dots">
             <span v-for="n in dotCount(app.id)" :key="n" class="dock-dot"></span>
@@ -514,7 +515,7 @@ onUnmounted(() => {
                   class="dock-popover-icon"
                   :style="{ color: win.iconColor, background: win.iconBg }"
                 >
-                  <i class="bi" :class="win.icon"></i>
+                  <AppIcon :icon="win.icon" />
                 </span>
                 <span class="dock-popover-label">{{ win.title }}</span>
                 <span v-if="win.minimized" class="dock-popover-minimized">minimized</span>
@@ -630,7 +631,7 @@ onUnmounted(() => {
         @contextmenu.prevent="handleIconContextMenu(app.id)"
       >
         <span class="desktop-icon-glyph" :style="{ color: app.iconColor, background: app.iconBg }">
-          <i class="bi" :class="app.icon"></i>
+          <AppIcon :icon="app.icon" />
         </span>
         <span v-if="dotCount(app.id) > 0" class="dock-dots desktop-icon-dots">
           <span v-for="n in dotCount(app.id)" :key="n" class="dock-dot"></span>
@@ -660,7 +661,7 @@ onUnmounted(() => {
               class="dock-popover-icon"
               :style="{ color: win.iconColor, background: win.iconBg }"
             >
-              <i class="bi" :class="win.icon"></i>
+              <AppIcon :icon="win.icon" />
             </span>
             <span class="dock-popover-label">{{ win.title }}</span>
             <span v-if="win.minimized" class="dock-popover-minimized">minimized</span>
